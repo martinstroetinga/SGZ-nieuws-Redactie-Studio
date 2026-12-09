@@ -1,0 +1,34 @@
+name: Ververs SGZ Google Agenda
+
+on:
+  schedule:
+    # Elke ochtend om 05:30 UTC (06:30/07:30 Nederlandse tijd)
+    - cron: '30 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-agenda:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repo ophalen
+        uses: actions/checkout@v4
+
+      - name: Google Agenda (.ics) downloaden
+        run: |
+          curl -fsSL "https://calendar.google.com/calendar/ical/30b0c7fe2cf242309f43e7c72442fcc30c0e6a48e4a668756a81aaa54eaa0232%40group.calendar.google.com/public/basic.ics" -o agenda_cache.ics
+          test -s agenda_cache.ics
+
+      - name: Wijzigingen opslaan indien agenda gewijzigd is
+        run: |
+          if ! git diff --quiet agenda_cache.ics; then
+            git config user.name "SGZ Agenda Bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add agenda_cache.ics
+            git commit -m "Automatische update Google Agenda (agenda_cache.ics)"
+            git push
+          else
+            echo "Geen wijzigingen in Google Agenda."
+          fi
