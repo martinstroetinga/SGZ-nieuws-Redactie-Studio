@@ -109,6 +109,17 @@ html, body {
   gap: 8px;
   flex-wrap: wrap;
 }
+.app-actions-sep {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.24);
+  margin: 0 2px;
+}
+.btn-glass:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
 
 /* Buttons (website pill style) */
 .btn {

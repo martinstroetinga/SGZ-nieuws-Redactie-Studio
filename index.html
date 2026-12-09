@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,600;0,8..60,700;1,8..60,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="sgz-studio.css" />
+  <link rel="stylesheet" href="sgz-studio.css?v=20261209c" />
 </head>
 <body>
   <div class="app-shell">
@@ -22,6 +22,9 @@
       </div>
 
       <div class="app-actions">
+        <button id="btnGlobalUndo" class="btn btn-glass" type="button" disabled title="Maak de laatste wijziging ongedaan (Ctrl+Z)">↶ Ongedaan maken</button>
+        <button id="btnEmptyTemplate" class="btn btn-glass" type="button" title="Wis alle artikelen en begin met een volledig lege nieuwsbrief">Begin met leeg template</button>
+        <span class="app-actions-sep" aria-hidden="true"></span>
         <button id="btnPrintPdf" class="btn btn-glass" type="button">Exporteer als PDF</button>
         <button id="btnSaveLocal" class="btn btn-brass" type="button" title="Kies een map en bestandsnaam om de hele nieuwsbrief (incl. foto's) op je PC op te slaan">Sla lokaal op</button>
       </div>
@@ -500,6 +503,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="sgz-studio.js"></script>
+  <script src="sgz-studio.js?v=20261209c"></script>
 </body>
 </html>

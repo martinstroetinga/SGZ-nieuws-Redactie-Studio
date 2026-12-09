@@ -203,12 +203,81 @@
     return createDefaultState();
   }
 
-  function saveState() {
+  const MAX_UNDO_HISTORY = 35;
+  let historyUndoStack = [];
+  let lastStateSnapshot = '';
+  let lastHistoryPushAt = 0;
+
+  function updateGlobalUndoBtn() {
+    const btn = $('btnGlobalUndo');
+    if (!btn) return;
+    const count = historyUndoStack.length;
+    btn.disabled = count === 0;
+    btn.title = count > 0
+      ? `Maak de laatste wijziging ongedaan (${count} ${count === 1 ? 'stap' : 'stappen'} beschikbaar • Ctrl+Z)`
+      : 'Geen eerdere wijziging om ongedaan te maken';
+  }
+
+  function resetGlobalHistoryBaseline() {
+    historyUndoStack = [];
+    lastStateSnapshot = JSON.stringify(state);
+    lastHistoryPushAt = 0;
+    updateGlobalUndoBtn();
+  }
+
+  function saveState(opts = {}) {
+    let nextJson = '';
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      nextJson = JSON.stringify(state);
+      if (!opts.skipHistory && lastStateSnapshot && nextJson !== lastStateSnapshot) {
+        const now = Date.now();
+        const activeTag = document.activeElement?.tagName || '';
+        const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+        const shouldCoalesce = !opts.immediate && isTyping && (now - lastHistoryPushAt < 750) && historyUndoStack.length > 0;
+        if (!shouldCoalesce) {
+          historyUndoStack.push(lastStateSnapshot);
+          if (historyUndoStack.length > MAX_UNDO_HISTORY) historyUndoStack.shift();
+          lastHistoryPushAt = now;
+        }
+      }
+      lastStateSnapshot = nextJson;
+      updateGlobalUndoBtn();
+      localStorage.setItem(STORAGE_KEY, nextJson);
     } catch (err) {
       console.warn('localStorage vol (waarschijnlijk veel grote foto\'s):', err);
     }
+  }
+
+  function performGlobalUndo() {
+    if (!historyUndoStack.length) {
+      showToast('Er is geen eerdere wijziging om ongedaan te maken.');
+      return;
+    }
+    if (quickCaptionCtx) closeQuickCaptionPopover(false);
+    const prevJson = historyUndoStack.pop();
+    try {
+      const restored = JSON.parse(prevJson);
+      if (restored && Array.isArray(restored.articles)) {
+        state = restored;
+      }
+    } catch (_) {
+      updateGlobalUndoBtn();
+      return;
+    }
+    if (selectedArticleId && !state.articles.some(a => a.id === selectedArticleId)) {
+      selectedArticleId = state.articles[0]?.id || null;
+    } else if (!selectedArticleId && state.articles.length > 0) {
+      selectedArticleId = state.articles[0].id;
+    }
+    suggestedPhotoSlots = [];
+    layoutSuggestions = [];
+    closeAiSuggestionsWindow();
+    lastStateSnapshot = prevJson;
+    saveState({ skipHistory: true });
+    syncUiFromState();
+    recomputeAgenda();
+    renderPreview();
+    showToast('Laatste wijziging ongedaan gemaakt!');
   }
 
   function loadGhConfig() {
@@ -755,7 +824,7 @@
     const cap = ph.caption ? `<figcaption class="sgz-photo-cap">${capPrefix}${escHtml(ph.caption)}</figcaption>` : '';
     const cls = ['sgz-photo-block', `cutout-${cutout}`, isCircle ? 'is-circle' : '', extraClass].filter(Boolean).join(' ');
     return `
-      <figure class="${cls}" data-preview-photo-id="${escHtml(ph.id)}">
+      <figure class="${cls}" data-preview-photo-id="${escHtml(ph.id)}" title="Klik op de foto om het onderschrift aan te passen">
         <div class="sgz-photo-frame" style="height:${h}mm; ${padStyle}">
           <img src="${ph.dataUrl}" alt="${escHtml(ph.caption || 'Foto')}" style="object-fit:${fit}; object-position:center ${bias}%;" />
         </div>
@@ -4586,6 +4655,10 @@ ${cssText}
     if (!quickCaptionCtx) return;
 
     const { art, ph, prevCaption } = quickCaptionCtx;
+    const inp = $('qcInput');
+    if (saveChanges && inp) {
+      ph.caption = inp.value;
+    }
     quickCaptionCtx = null;
 
     if (!saveChanges) {
@@ -4598,7 +4671,7 @@ ${cssText}
     const changed = (ph.caption || '') !== prevCaption;
     if (changed) {
       art.updatedAt = new Date().toISOString();
-      saveState();
+      saveState({ immediate: true });
       if (selectedArticleId === art.id) renderPhotoEditorList(art);
       renderPreview();
       showToast('Bijschrift opgeslagen!');
@@ -5134,7 +5207,7 @@ ${cssText}
     suggestedPhotoSlots = [];
     layoutSuggestions = [];
     closeAiSuggestionsWindow();
-    saveState();
+    saveState({ immediate: true });
     syncUiFromState();
     recomputeAgenda();
     renderPreview();
@@ -5254,6 +5327,16 @@ ${cssText}
     });
 
     $('btnSaveLocal').addEventListener('click', saveEditionLocally);
+    if ($('btnGlobalUndo')) $('btnGlobalUndo').addEventListener('click', performGlobalUndo);
+    if ($('btnEmptyTemplate')) $('btnEmptyTemplate').addEventListener('click', clearAllEdition);
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        const tag = document.activeElement?.tagName || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+        e.preventDefault();
+        performGlobalUndo();
+      }
+    });
     $('btnAddArticle').addEventListener('click', addNewArticle);
     $('btnAutoLayout').addEventListener('click', optimizeLayoutToFitPages);
     $('btnAiCompactPage').addEventListener('click', compactOnePageWithAi);
@@ -5653,6 +5736,7 @@ ${cssText}
       await loadVoorbeeldTemplate(false);
     }
 
+    resetGlobalHistoryBaseline();
     syncUiFromState();
     await preloadLogoDataUri();
     await loadAgendaIcs(false);
