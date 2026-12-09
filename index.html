@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S.G.Z. Nieuws — Redactie Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,600;0,8..60,700;1,8..60,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="sgz-studio.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Bovenste balk in exacte www.stoomgroepzuid.nl stijl -->
+    <header class="app-header">
+      <div class="app-brand">
+        <img id="appLogo" class="app-brand-logo" src="assets/sgz-logo-rond.png" alt="SGZ Logo" />
+        <div>
+          <div class="app-brand-title">S.G.Z. Nieuws — Redactie Studio</div>
+          <div class="app-brand-sub">N.V.M. Stoomgroep Zuid • Schrijven, preview &amp; genereren</div>
+        </div>
+      </div>
+
+      <div class="app-actions">
+        <button id="btnPrintPdf" class="btn btn-glass" type="button">Exporteer als PDF</button>
+        <button id="btnSaveLocal" class="btn btn-brass" type="button" title="Kies een map en bestandsnaam om de hele nieuwsbrief (incl. foto's) op je PC op te slaan">Sla lokaal op</button>
+      </div>
+    </header>
+
+    <!-- Hoofdscherm: Links Editor | Versleepbare scheidingsbalk | Rechts Live A4 Preview -->
+    <main id="studioWorkspace" class="studio-workspace">
+      <section class="editor-panel">
+        <nav class="studio-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="editie" type="button">1. Editie</button>
+          <button class="tab-btn" data-tab="artikelen" type="button">2. Artikelen (<span id="artCountBadge">0</span>)</button>
+          <button class="tab-btn" data-tab="agenda" type="button">3. Algemene info</button>
+          <button class="tab-btn" data-tab="samenwerken" type="button">4. Word &amp; AI</button>
+        </nav>
+
+        <!-- TAB 2: ARTIKELEN -->
+        <div id="tab-artikelen" class="tab-body">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:0.86rem; color:var(--slate-deep);">Artikelen</strong>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button id="btnAddArticle" class="btn btn-navy btn-sm" type="button">+ Nieuw artikel</button>
+            </div>
+          </div>
+
+          <!-- Snelle beheerknoppen (zichtbaar in Eenvoudig én Expert) -->
+          <div class="quick-bar">
+            <label class="qbtn qbtn-word" title="Importeer 1 of meerdere ingevulde Word-artikelen (.docx) direct in deze nieuwsbrief">
+              📥 Word importeren
+              <input id="inputImportDocx" type="file" accept=".docx" multiple hidden />
+            </label>
+            <button id="btnLoadTemplate" class="qbtn" type="button" title="Laad de volledige voorbeeld-nieuwsbrief (Editie 1 / 2026) als sjabloon">📄 Voorbeeld</button>
+            <label class="qbtn" title="Open een eerder lokaal opgeslagen nieuwsbriefbestand (.json)">
+              📂 Open lokaal
+              <input id="inputOpenLocal" type="file" accept=".json" hidden />
+            </label>
+            <button id="btnClearAll" class="qbtn qbtn-danger" type="button" title="Wis alle artikelen en begin met een volledig lege nieuwsbrief">🗑 Alles wissen</button>
+          </div>
+
+          <div class="word-tpl-strip">
+            <span>Iemand anders een stukje laten schrijven?</span>
+            <a href="assets/SGZ_Artikel_Template.docx" download="SGZ_Artikel_Template.docx">Download simpel Word-template (.docx) ↓</a>
+          </div>
+
+          <div id="articleList" class="article-list"></div>
+
+          <div id="articleEditorWrap" class="panel-card" style="display:none;">
+            <div class="panel-card-title">
+              <span>Artikel bewerken</span>
+            </div>
+
+            <div class="field">
+              <label for="artTitle">Titel van het artikel</label>
+              <input id="artTitle" type="text" placeholder="bijv. Sfeervolle herfstrijdag in Breda" />
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="artAuthor">Auteur (jouw naam)</label>
+                <input id="artAuthor" type="text" placeholder="bijv. Erik-Jan Stroetinga" />
+              </div>
+              <div class="field">
+                <label for="artCategory">Soort bericht</label>
+                <select id="artCategory">
+                  <option value="Clubnieuws">Clubnieuws</option>
+                  <option value="Rijdag">Rijdag</option>
+                  <option value="Werkdag">Werkdag</option>
+                  <option value="Evenement">Evenement</option>
+                  <option value="Clubavond">Clubavond</option>
+                  <option value="Bezoek">Bezoek</option>
+                  <option value="">Geen label</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Voorpagina-waardig toggle (altijd zichtbaar; de rest van de lay-out kiest de studio automatisch!) -->
+            <label class="frontpage-toggle" title="Vink aan als dit artikel bij voorkeur op de voorpagina (pagina 1) moet staan">
+              <input id="artFrontpageWorthy" type="checkbox" />
+              <span class="fp-star">★</span>
+              <span class="fp-label">
+                <strong>Voorpagina-waardig</strong>
+                <small>Zet dit bericht op pagina 1 — de verdere indeling en lay-out kiest de studio automatisch</small>
+              </span>
+            </label>
+
+            <!-- Expert-only: subkopje, handmatige lay-out override, paginakop -->
+            <div class="field-grid-2 expert-only">
+              <div class="field">
+                <label for="artKicker">Subkopje / datum</label>
+                <input id="artKicker" type="text" placeholder="bijv. 1 NOVEMBER • BREDA" />
+              </div>
+              <div class="field">
+                <label for="artPlacement">Plaatsing &amp; lay-out</label>
+                <select id="artPlacement">
+                  <option value="auto">Automatisch (beste lay-out kiezen)</option>
+                  <option value="front_main">Voorpagina — Hoofdartikel (handmatig)</option>
+                  <option value="front_bottom">Voorpagina — Onderbalk (handmatig)</option>
+                  <option value="page_sidebar">Binnenpagina — Fotostrook rechts (handmatig)</option>
+                  <option value="page_twocol">Binnenpagina — Groot artikel 2-koloms (handmatig)</option>
+                  <option value="page_photogrid">Binnenpagina — Fotoreportage 2×2 (handmatig)</option>
+                  <option value="page_stacked">Binnenpagina — Gestapeld / flexibel (handmatig)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="innerPageOptions" class="field-grid-2 expert-only" style="display:none; margin-bottom:10px;">
+              <div class="field">
+                <label for="artSectionTitle">Paginakop (optioneel, bij nieuwe pagina)</label>
+                <input id="artSectionTitle" type="text" placeholder="bijv. Terugblik Voorjaarsstoomdag" />
+              </div>
+              <div class="field" style="display:flex; align-items:flex-end; padding-bottom:6px;">
+                <label class="toggle-row">
+                  <input id="artNewPage" type="checkbox" />
+                  Start nieuwe A4-pagina
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="artBody">Tekst van je artikel</label>
+              <div class="fmt-bar">
+                <button class="fmt-btn" type="button" data-fmt="bold" data-target="artBody"><strong>B</strong> Vet</button>
+                <button class="fmt-btn" type="button" data-fmt="italic" data-target="artBody"><em>I</em> Cursief</button>
+                <button class="fmt-btn" type="button" data-fmt="link" data-target="artBody">Link</button>
+                <button class="fmt-btn expert-only" type="button" data-fmt="bullet" data-target="artBody">• Lijst</button>
+                <button class="fmt-btn expert-only" type="button" data-fmt="number" data-target="artBody">1. Lijst</button>
+              </div>
+              <textarea id="artBody" rows="7" placeholder="Schrijf hier je stukje... Gebruik een lege regel voor een nieuwe alinea."></textarea>
+
+              <!-- AUTOMATISCH AANVULLEN / HERSCHRIJVEN -->
+              <div class="ai-assist-box">
+                <div class="ai-assist-top">
+                  <span class="ai-assist-title">✨ Automatisch aanvullen / herschrijven</span>
+                  <button id="btnAiUndo" class="btn btn-outline btn-xs" type="button" style="display:none;">↶ Ongedaan maken</button>
+                </div>
+                <div class="ai-assist-btns">
+                  <button id="btnAiFillPage" class="ai-chip" type="button" title="Vult de tekst en fotohoogte aan zodat de A4-pagina mooi gevuld is">✨ Vul aan tot pagina vol is</button>
+                  <button id="btnAiRewrite" class="ai-chip" type="button" title="Maakt de tekst vloeiender, strakker en beter leesbaar">✨ Herschrijf vlotter</button>
+                  <button id="btnAiShorten" class="ai-chip" type="button" title="Kort het artikel iets in als de pagina overloopt">✨ Kort iets in</button>
+                </div>
+                <div id="aiAssistStatus" class="ai-assist-status">Werkt direct offline (of met gratis Google Gemini AI via <em>Expert → Team &amp; AI</em>).</div>
+              </div>
+            </div>
+
+            <!-- Expert-only: optioneel zijblok (handig voor ALV-agenda) -->
+            <div class="field expert-only">
+              <label class="toggle-row" style="margin-bottom:6px;">
+                <input id="artHasSideBox" type="checkbox" />
+                Voeg los infoblokje / agendapunten naast dit artikel toe
+              </label>
+              <div id="artSideBoxFields" style="display:none; padding-left:10px; border-left:3px solid var(--brass);">
+                <div class="field">
+                  <label for="artSideBoxTitle">Titel infoblokje</label>
+                  <input id="artSideBoxTitle" type="text" placeholder="bijv. Beknopte agenda ALV" />
+                </div>
+                <div class="field">
+                  <label for="artSideBoxItems">Punten (1 punt per regel)</label>
+                  <textarea id="artSideBoxItems" rows="4" placeholder="1. Opening door voorzitter&#10;2. Mededelingen bestuur"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Waarschuwing als foto's of artikel niet binnen het gekozen aantal pagina's passen -->
+            <div id="artOverflowBanner" class="art-overflow-banner" hidden></div>
+
+            <!-- Foto's uploaden -->
+            <div class="field" style="margin-top:12px;">
+              <label>Foto's bij dit artikel</label>
+              <div id="photoDropzone" class="dropzone">
+                <div class="dropzone-title">Klik om foto's te kiezen (of sleep ze hierheen)</div>
+                <div class="dropzone-sub">Je kunt 1 of meerdere foto's tegelijk toevoegen</div>
+                <input id="photoFileInput" type="file" accept="image/*" multiple hidden />
+              </div>
+              <div id="photoEditorList" class="photo-editor-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 1: EDITIE & VAN DE REDACTIE -->
+        <div id="tab-editie" class="tab-body active">
+          <div class="panel-card">
+            <div class="panel-card-title">Editiegegevens</div>
+            <div class="field-grid-3">
+              <div class="field">
+                <label for="edNumber">Editie nr.</label>
+                <input id="edNumber" type="number" min="1" max="99" value="1" />
+              </div>
+              <div class="field">
+                <label for="edYear">Jaargang</label>
+                <input id="edYear" type="number" min="2020" max="2099" value="2027" />
+              </div>
+              <div class="field">
+                <label for="edDate">Uitgiftedatum</label>
+                <input id="edDate" type="date" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="edLabel">Maand / koptekst (rechtsboven op voorpagina)</label>
+              <input id="edLabel" type="text" placeholder="bijv. Januari 2027" />
+              <div class="field-hint">De agenda op pagina 1 toont automatisch de <strong>komende 5 bijeenkomsten</strong> vanaf de uitgiftedatum.</div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-title">
+              <span>Van de redactie</span>
+              <label class="toggle-row">
+                <input id="edEditorialEnabled" type="checkbox" checked />
+                Tonen
+              </label>
+            </div>
+            <div id="editorialFields">
+              <div class="field">
+                <label for="edEditorialTitle">Kopje boven het kader</label>
+                <input id="edEditorialTitle" type="text" placeholder="Van de redactie" />
+              </div>
+              <div class="field">
+                <label for="edEditorialBody">Korte begroeting</label>
+                <div class="fmt-bar">
+                  <button class="fmt-btn" type="button" data-fmt="bold" data-target="edEditorialBody"><strong>B</strong> Vet</button>
+                  <button class="fmt-btn" type="button" data-fmt="italic" data-target="edEditorialBody"><em>I</em> Cursief</button>
+                  <button class="fmt-btn" type="button" data-fmt="link" data-target="edEditorialBody">Link</button>
+                </div>
+                <textarea id="edEditorialBody" rows="5"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card expert-only">
+            <div class="panel-card-title">Backup &amp; beheer</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnExportFullJson" class="btn btn-outline btn-sm" type="button">Exporteer complete editie (.json)</button>
+              <label class="btn btn-outline btn-sm" style="margin:0;">
+                Importeer editie (.json)
+                <input id="inputImportFullJson" type="file" accept=".json" hidden />
+              </label>
+              <button id="btnResetDemo" class="btn btn-danger-soft btn-sm" type="button">Herstel voorbeeld</button>
+            </div>
+            <div class="field-hint">Je werk wordt automatisch lokaal in je browser opgeslagen.</div>
+          </div>
+        </div>
+
+        <!-- TAB 3: AGENDA & BASISINFORMATIE (EXPERT) -->
+        <div id="tab-agenda" class="tab-body">
+          <div class="panel-card">
+            <div class="panel-card-title">
+              <span>Google Agenda</span>
+              <button id="btnRefreshAgenda" class="btn btn-outline btn-xs" type="button">Ververs agenda</button>
+            </div>
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="ciAgendaCount">Aantal bijeenkomsten op voorpagina</label>
+                <input id="ciAgendaCount" type="number" min="1" max="10" value="5" />
+              </div>
+              <div class="field">
+                <label for="ciAgendaFullUrl">Link volledige Google Agenda</label>
+                <input id="ciAgendaFullUrl" type="url" />
+              </div>
+            </div>
+            <div id="agendaInfoStatus" class="field-hint" style="margin-bottom:10px;">Agenda wordt geladen...</div>
+            <div id="agendaPreviewList" class="sgz-agenda-list" style="margin-bottom:10px;"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label class="btn btn-outline btn-xs" style="margin:0;">
+                Importeer eigen .ics bestand
+                <input id="inputUploadIcs" type="file" accept=".ics" hidden />
+              </label>
+              <span class="field-hint" style="margin:0;">Op GitHub ververst de Action <code>agenda_cache.ics</code> elke ochtend automatisch.</span>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-title">Vereniging, kopbalk &amp; website</div>
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="ciPubTitle">Naam nieuwsbrief</label>
+                <input id="ciPubTitle" type="text" placeholder="S.G.Z. Nieuws" />
+              </div>
+              <div class="field">
+                <label for="ciClubName">Verenigingsnaam</label>
+                <input id="ciClubName" type="text" placeholder="Stoomgroep Zuid" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="ciKicker">Ondertitel kopbalk</label>
+              <input id="ciKicker" type="text" placeholder="N.V.M. STOOMGROEP ZUID • SINDS 1980" />
+            </div>
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="ciWebLabel">Website tekst</label>
+                <input id="ciWebLabel" type="text" placeholder="www.stoomgroepzuid.nl" />
+              </div>
+              <div class="field">
+                <label for="ciWebUrl">Website URL</label>
+                <input id="ciWebUrl" type="url" placeholder="https://www.stoomgroepzuid.nl" />
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-title">Locaties, IBAN &amp; Archief</div>
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="ciBredaTitle">Locatie 1 titel</label>
+                <input id="ciBredaTitle" type="text" />
+              </div>
+              <div class="field">
+                <label for="ciBredaAddr">Locatie 1 adres</label>
+                <input id="ciBredaAddr" type="text" />
+              </div>
+            </div>
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="ciBestTitle">Locatie 2 titel</label>
+                <input id="ciBestTitle" type="text" />
+              </div>
+              <div class="field">
+                <label for="ciBestAddr">Locatie 2 adres</label>
+                <input id="ciBestAddr" type="text" />
+              </div>
+            </div>
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="ciIban">Bankrekening (IBAN)</label>
+                <input id="ciIban" type="text" />
+              </div>
+              <div class="field">
+                <label for="ciArchiveNote">Archief wachtwoord / notitie</label>
+                <input id="ciArchiveNote" type="text" />
+              </div>
+            </div>
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="ciArchiveLabel">Archief linktekst</label>
+                <input id="ciArchiveLabel" type="text" />
+              </div>
+              <div class="field">
+                <label for="ciArchiveUrl">Archief URL</label>
+                <input id="ciArchiveUrl" type="url" />
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-title">
+              <span>Bestuurssamenstelling (Colofon)</span>
+              <button id="btnAddBoardMember" class="btn btn-navy btn-xs" type="button">+ Bestuurslid</button>
+            </div>
+            <div class="field-hint" style="margin-bottom:8px;">Functie, naam en e-mailadres worden direct in de bestuurstabel op de laatste pagina verwerkt.</div>
+            <div id="boardEditorList"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+              <button id="btnExportClubJson" class="btn btn-outline btn-xs" type="button">Download clubinfo.json</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: WORD-IMPORT & AI-INSTELLINGEN (EXPERT) -->
+        <div id="tab-samenwerken" class="tab-body">
+          <div class="panel-card">
+            <div class="panel-card-title">📥 Artikelen aanleveren via Word (.docx)</div>
+            <div class="field-hint" style="margin-bottom:10px;">
+              Stuur het simpele <strong>SGZ Word-template</strong> naar bestuurs- of clubleden. Zodra je hun ingevulde <code>.docx</code>-bestandjes terugkrijgt, sleep je ze hieronder (of klik op <strong>Word importeren</strong>) — tekst én ingeplakte foto's worden direct als artikel toegevoegd!
+            </div>
+            <div style="margin-bottom:10px;">
+              <a class="btn btn-navy btn-sm" href="assets/SGZ_Artikel_Template.docx" download="SGZ_Artikel_Template.docx">Download Word-invultemplate (.docx) ↓</a>
+            </div>
+            <div id="docxDropzone" class="dropzone">
+              <div class="dropzone-title">Sleep 1 of meerdere Word-bestanden (.docx) hierheen</div>
+              <div class="dropzone-sub">Werkt met het SGZ Word-template én met gewone Word-documentjes (incl. foto's!)</div>
+              <input id="docxDropInput" type="file" accept=".docx" multiple hidden />
+            </div>
+          </div>
+
+          <div class="panel-card" style="background:var(--callout-bg); border-color:var(--callout-bdr);">
+            <div class="panel-card-title">✨ AI Schrijfhulp instellen (gratis via Google Gemini)</div>
+            <div class="field-hint" style="margin-bottom:8px; color:var(--ink-soft);">
+              Zonder sleutel werkt de schrijfhulp alleen met basis-opschoning (offline). Met een gratis <strong>Google Gemini API-sleutel</strong> herschrijft AI je artikelen écht natuurlijk, vult ze aan op maat van de pagina én schrijft ze fotobijschriften door naar je foto's te kijken!
+            </div>
+            <ol style="margin:0 0 10px 18px; padding:0; font-size:0.76rem; color:var(--ink-soft); line-height:1.5;">
+              <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--slate-deep); font-weight:700;">Google AI Studio (aistudio.google.com/apikey) →</a> en log in met een Google-account.</li>
+              <li>Klik op <strong>Create API key</strong> en kopieer de sleutel (begint met <code>AIza...</code>).</li>
+              <li>Plak de sleutel hieronder en klik op <strong>Test verbinding</strong>. De sleutel blijft veilig <em>alleen in jouw eigen browser</em> opgeslagen.</li>
+            </ol>
+            <div class="field">
+              <label for="aiGeminiKey">Google Gemini API-sleutel</label>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input id="aiGeminiKey" type="password" placeholder="Plak hier je AIza... sleutel" style="flex:1;" />
+                <button id="btnTestGemini" class="btn btn-navy btn-sm" type="button" style="white-space:nowrap;">Test verbinding</button>
+              </div>
+              <div id="aiTestResult" class="field-hint" style="margin-top:6px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VERSLEEPBARE SCHEIDINGSBALK TUSSEN EDITOR EN VOORBEELD -->
+      <div id="splitResizer" class="split-resizer" role="separator" aria-orientation="vertical" title="Sleep links of rechts om de breedte tussen schrijven en voorbeeld aan te passen"></div>
+
+      <!-- RECHTER PANEEL: LIVE A4 PREVIEW WINDOW -->
+      <section class="preview-panel">
+        <div class="preview-bar">
+          <div class="preview-left-tools">
+            <div class="page-stepper" title="Bepaal zelf hoeveel A4-pagina's deze nieuwsbrief maximaal mag hebben">
+              <span class="page-stepper-lbl">Pagina's</span>
+              <button id="btnPagesMinus" class="stepper-btn" type="button" aria-label="Eén pagina minder">−</button>
+              <span id="pageCountVal" class="page-stepper-val">5</span>
+              <button id="btnPagesPlus" class="stepper-btn" type="button" aria-label="Eén pagina erbij">+</button>
+            </div>
+            <div id="previewStats" class="preview-stats">
+              <span>Live A4-voorbeeld</span>
+            </div>
+          </div>
+          <div class="preview-right-tools">
+            <button id="btnAddPageAlert" class="page-alert-btn" type="button" style="display:none;" title="Klik om een extra A4-pagina toe te voegen zodat alles past">! Maak een nieuwe pagina aan (+)</button>
+            <button id="btnAutoLayout" class="smart-layout-btn" type="button" title="Deelt alle artikelen en foto's slim in met AI en geeft direct concrete voorstellen voor tekstlengte en foto's">✨ Slim indelen</button>
+            <button id="btnOpenAiSuggestions" class="sugg-pill-btn" type="button" style="display:none;" title="Open het venster met AI-voorstellen voor een nog mooiere bladspiegel">💡 Voorstellen</button>
+            <button id="btnAiCompactPage" class="compact-page-btn" type="button" title="Kort met AI de beste twee halflege pagina's subtiel in zodat ze samen strak op één A4 passen (altijd met 1 klik terug te zetten)">✂️ AI: -1 pagina</button>
+            <button id="btnAiCompactUndo" class="compact-undo-btn" type="button" style="display:none;" title="Zet de oorspronkelijke langere teksten en paginaindeling direct terug">↶ Terugzetten</button>
+          </div>
+        </div>
+        <div class="preview-body">
+          <div id="previewScroll" class="preview-scroll">
+            <div id="previewStage" class="preview-stage"></div>
+          </div>
+          <input id="slotPhotoInput" type="file" accept="image/*" hidden />
+
+          <!-- KLEIN BEGELEID AI-VOORSTELVENSTER NA SLIM INDELEN -->
+          <aside id="aiSuggestionsWin" class="sgz-ai-window" role="dialog" aria-label="AI indelingsvoorstellen" hidden>
+            <div class="sgz-ai-win-bar"></div>
+            <div class="sgz-ai-win-head">
+              <div>
+                <div class="sgz-ai-win-title">✨ AI Opmaak-voorstellen</div>
+                <div id="aiSuggestionsSub" class="sgz-ai-win-sub">Kies wat je wilt aanpassen — je ziet het direct live in het voorbeeld.</div>
+              </div>
+              <button id="btnCloseAiWin" class="sgz-ai-win-close" type="button" aria-label="Sluiten" title="Sluit venster (je kunt het altijd weer openen via Voorstellen)">✕</button>
+            </div>
+            <div id="aiSuggestionsIntro" class="sgz-ai-win-intro"></div>
+            <div id="aiSuggestionsList" class="sgz-ai-win-list"></div>
+            <div class="sgz-ai-win-foot">
+              <button id="btnApplyAllAiSugg" class="btn btn-navy btn-sm" type="button">✨ Pas tekstvoorstellen toe</button>
+              <div style="display:flex; gap:6px; margin-left:auto;">
+                <button id="btnResetAiWin" class="btn btn-outline btn-xs" type="button" style="display:none;">↶ Alles terugzetten</button>
+                <button id="btnDoneAiWin" class="btn btn-outline btn-xs" type="button">Sluiten</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- DUIDELIJKE BEVESTIGINGSMODAL (WERKT ALTIJD, OOK ALS BROWSER CONFIRM BLOKKEERT) -->
+  <div id="confirmModal" class="sgz-modal-backdrop" hidden>
+    <div class="sgz-modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="sgz-modal-bar"></div>
+      <div class="sgz-modal-body">
+        <h3 id="confirmModalTitle" class="sgz-modal-title">Bevestigen</h3>
+        <p id="confirmModalText" class="sgz-modal-text"></p>
+        <div class="sgz-modal-actions">
+          <button id="confirmModalCancel" class="btn btn-outline btn-sm" type="button">Annuleren</button>
+          <button id="confirmModalOk" class="btn btn-navy btn-sm" type="button">Bevestigen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="sgz-studio.js"></script>
+</body>
+</html>

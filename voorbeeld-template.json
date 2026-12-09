@@ -1,0 +1,300 @@
+{
+  "editionNumber": 1,
+  "year": 2026,
+  "issueDate": "2026-04-16",
+  "issueLabel": "April 2026",
+  "editorial": {
+    "enabled": true,
+    "title": "Van de redactie",
+    "body": "Met de Voorjaarsstoomdag nog vers in het geheugen richten we onze blik alweer op de komende evenementen van dit jaar. Zo staat het Stoomweekend in Breda voor de deur, en ook de succesvolle Mini-Stoomdag in Best willen we graag opnieuw organiseren.\n\nIn deze nieuwsbrief blikken we terug op de Voorjaarsstoomdag, delen we de agenda voor de aankomende Algemene Ledenvergadering en brengen we natuurlijk diverse korte nieuwsitems onder de aandacht."
+  },
+  "articles": [
+    {
+      "id": "tpl_2026_01_alv",
+      "title": "Algemene Ledenvergadering 24 april",
+      "category": "Clubavond",
+      "kicker": "ALV • DE KADANS BEST",
+      "author": "Bestuur",
+      "frontpageWorthy": true,
+      "placement": "auto",
+      "sectionTitle": "",
+      "newPage": false,
+      "body": "In april vindt onze Algemene Ledenvergadering plaats, een belangrijk moment waarop we samen terugkijken én vooruitblikken. Tijdens deze bijeenkomst presenteren we de balans en het jaarverslag over 2025. Daarnaast bespreken we de plannen en aandachtspunten voor het komende jaar, en is er ruimte voor vragen, suggesties en ideeën van leden.\n\nDe ALV is niet alleen een formele verplichting, maar vooral een gelegenheid om samen richting te geven aan de toekomst van onze club. Of je nu actief wilt meedenken of gewoon goed geïnformeerd wilt blijven, jouw aanwezigheid wordt zeer gewaardeerd. Hiernaast vind je de volledige agenda voor deze vergadering.\n\nNiet in staat om live aanwezig te zijn? Geen probleem! De presentatie van de ALV is online bij te wonen en terug te kijken via YouTube: [Livestream ALV bekijken →](https://www.youtube.com/live/SmHlEB2a5dE)",
+      "sideBox": {
+        "enabled": true,
+        "title": "Agenda ALV (20:30 uur)",
+        "items": "1. Opening (20:30u)\n2. Mededelingen Bestuur\n3. Jaarverslag 2025\n4. Presentatie Balans\n5. Verslag kascontrolecommissie\n6. Verkiezingen bestuur (Toin van Daal herkiesbaar)\n7. Baanwerkgroep\n8. Benoeming en dankbetuigingen\n9. Rondvraag\n10. Sluiting"
+      },
+      "photos": [
+        {
+          "id": "ph_tpl_alv",
+          "dataUrl": "assets/voorbeeld/alv-modellen.jpg",
+          "origName": "alv-modellen.jpg",
+          "aspect": "wide",
+          "position": "below",
+          "cutout": "rounded",
+          "caption": "Uiteraard wordt het ook ten zeerste gewaardeerd als modellen (in aanbouw) worden meegenomen tijdens de ALV.",
+          "heightMm": 46,
+          "cropBiasY": 0.45,
+          "fit": "cover"
+        }
+      ]
+    },
+    {
+      "id": "tpl_2026_02_stoomdag",
+      "title": "41e int. Voorjaarsstoomdag 2026",
+      "category": "Evenement",
+      "kicker": "TERUGBLIK OP CLUBBIJEENKOMSTEN",
+      "author": "Redactie",
+      "frontpageWorthy": false,
+      "placement": "page_sidebar",
+      "sectionTitle": "Terugblik: 41e int. Voorjaarsstoomdag 2026",
+      "newPage": true,
+      "body": "Toen in mei 2025 het besluit viel om de Voorjaarsstoomdag opnieuw te organiseren, was er nog veel onzekerheid. Het was immers drie jaar geleden dat de laatste editie in Waalre plaatsvond. Zouden we voldoende deelnemers vinden? Zouden genoeg leden bereid zijn om de handen uit de mouwen te steken? En minstens zo belangrijk: zouden we op deze locatie genoeg bezoekers weten te trekken?\n\nInmiddels kunnen we op al deze vragen een volmondig ja antwoorden. Meer dan **200 modelbouwers** uit binnen- en buitenland schreven zich in, waardoor de zaal tot de laatste meter gevuld was. Een team van 13 leden nam de organisatie op zich en werkte het draaiboek tot in de puntjes uit. Daarnaast hielpen meer dan 20 leden op zaterdag 11 april mee om alle tafels netjes op hun plek te zetten.\n\nDankzij de steun van onder andere de Nederlandse Vereniging van Modelbouwers, Stoomgroep Holland en Exclusive Models konden we ook het financiële plaatje rond krijgen. Ondanks een hek dat onverwachts gesloten bleek te zijn wisten ruim **375 betalende bezoekers** onze locatie te vinden en was er volop belangstelling voor alle modellen.\n\nOok vanuit de plaatselijke media was er aandacht voor dit evenement — het volledige artikel uit BN DeStem lees je verderop in deze nieuwsbrief. Ook is er een prachtig fotoverslag te bekijken op onze website: [Fotoverslag Voorjaarsstoomdag 2026 →](https://www.stoomgroepzuid.nl)\n\nTot slot willen we alle leden die hebben meegeholpen in de voorbereiding, tijdens de opbouw en op de dag zelf hartelijk bedanken. Dankzij jullie inzet en enthousiasme is deze Voorjaarsstoomdag een tentoonstelling geworden waar we als vereniging met recht trots op mogen zijn!",
+      "sideBox": { "enabled": false, "title": "", "items": "" },
+      "photos": [
+        {
+          "id": "ph_tpl_sd_zaal",
+          "dataUrl": "assets/voorbeeld/stoomdag-zaal.jpg",
+          "origName": "stoomdag-zaal.jpg",
+          "aspect": "wide",
+          "position": "top",
+          "cutout": "rounded",
+          "caption": "Gezellige drukte tijdens de 41e internationale Voorjaarsstoomdag.",
+          "heightMm": 36,
+          "cropBiasY": 0.45,
+          "fit": "cover"
+        },
+        {
+          "id": "ph_tpl_sd_opbouw",
+          "dataUrl": "assets/voorbeeld/stoomdag-opbouwploeg.jpg",
+          "origName": "stoomdag-opbouwploeg.jpg",
+          "aspect": "wide",
+          "position": "below",
+          "cutout": "rounded",
+          "caption": "De opbouwploeg zette zaterdag binnen 1,5 uur alle tafels compleet met kleden neer.",
+          "heightMm": 38,
+          "cropBiasY": 0.4,
+          "fit": "cover"
+        },
+        {
+          "id": "ph_tpl_sd_fowler",
+          "dataUrl": "assets/voorbeeld/stoomdag-fowler.jpg",
+          "origName": "stoomdag-fowler.jpg",
+          "aspect": "wide",
+          "position": "sidebar",
+          "cutout": "rounded",
+          "caption": "Fowler Road Locomotive bij de stand van de NVM.",
+          "heightMm": 34,
+          "cropBiasY": 0.45,
+          "fit": "cover"
+        },
+        {
+          "id": "ph_tpl_sd_speur",
+          "dataUrl": "assets/voorbeeld/stoomdag-speurtocht.jpg",
+          "origName": "stoomdag-speurtocht.jpg",
+          "aspect": "wide",
+          "position": "sidebar",
+          "cutout": "rounded",
+          "caption": "Speurtocht voor de jonge bezoekers langs de seinpalen.",
+          "heightMm": 34,
+          "cropBiasY": 0.35,
+          "fit": "cover"
+        },
+        {
+          "id": "ph_tpl_sd_king",
+          "dataUrl": "assets/voorbeeld/stoomdag-gw-king.jpg",
+          "origName": "stoomdag-gw-king.jpg",
+          "aspect": "wide",
+          "position": "sidebar",
+          "cutout": "rounded",
+          "caption": "Wilfred met zijn nieuwste aanwinst: de Great Western King.",
+          "heightMm": 34,
+          "cropBiasY": 0.35,
+          "fit": "cover"
+        },
+        {
+          "id": "ph_tpl_sd_6200",
+          "dataUrl": "assets/voorbeeld/stoomdag-ns6200.jpg",
+          "origName": "stoomdag-ns6200.jpg",
+          "aspect": "wide",
+          "position": "sidebar",
+          "cutout": "rounded",
+          "caption": "De NS 6200 van Hans in aanbouw trok veel bekijks.",
+          "heightMm": 34,
+          "cropBiasY": 0.4,
+          "fit": "cover"
+        }
+      ]
+    },
+    {
+      "id": "tpl_2026_03_stormpolder",
+      "title": "Schade clubbaan Stormpolder",
+      "category": "Clubnieuws",
+      "kicker": "KORT NIEUWS EN AANKONDIGINGEN",
+      "author": "",
+      "frontpageWorthy": false,
+      "placement": "auto",
+      "autoPageGroup": "tpl_p3",
+      "sectionTitle": "Kort nieuws en aankondigingen",
+      "newPage": true,
+      "body": "In de nacht van vrijdag 6 maart is er een auto op hoge snelheid tegen de spoorbaan van onze vrienden van Stoomgroep Stormpolder gereden. De schade was enorm en een deel van de verhoogde spoorbaan moest geheel worden vervangen. Stoomgroep Zuid heeft een financiële donatie gedaan voor het herstel van de spoorbaan.\n\nOp zondag 12 april (tijdens de Voorjaarsstoomdag) bereikte ons het mooie nieuws dat de spoorbaan weer volledig gerepareerd is en klaar voor gebruik! We zijn van harte uitgenodigd om op maandag 27 april (Koningsdag) de eerste rijdag van het seizoen te komen vieren in Krimpen a/d IJssel. Voor meer info: [www.stormpolderrail.nl →](https://www.stormpolderrail.nl/)",
+      "sideBox": { "enabled": false, "title": "", "items": "" },
+      "photos": [
+        {
+          "id": "ph_tpl_stormpolder",
+          "dataUrl": "assets/voorbeeld/stormpolder-schade.jpg",
+          "origName": "stormpolder-schade.jpg",
+          "aspect": "wide",
+          "position": "sidebar",
+          "cutout": "rounded",
+          "caption": "De schade aan de verhoogde baan bij Stoomgroep Stormpolder — inmiddels weer volledig hersteld.",
+          "heightMm": 52,
+          "cropBiasY": 0.5,
+          "fit": "cover"
+        }
+      ]
+    },
+    {
+      "id": "tpl_2026_04_werkdag",
+      "title": "Werkdag 25 april 2026",
+      "category": "Werkdag",
+      "kicker": "CLUBBAAN BREDA",
+      "author": "",
+      "frontpageWorthy": false,
+      "placement": "auto",
+      "autoPageGroup": "tpl_p3",
+      "sectionTitle": "",
+      "newPage": false,
+      "body": "Er is de afgelopen weken hard gewerkt op het terrein van onze club. Zo zijn onder andere de draaischijf en de traverse flink onder handen genomen. Ook heeft Wilfred Buijs (grotendeels in z'n eentje) met een hogedrukspuit op verschillende plekken het onkruid tussen de tegels weggespoten.\n\nEr staat echter nog een hele lijst aan taken open waar we ieders hulp hard bij kunnen gebruiken. De volgende werkdag staat gepland op **zaterdag 25 april**. Mocht je in de gelegenheid zijn om te komen helpen dan wordt dat zeer gewaardeerd. Houd voor meer informatie de WhatsAppgroep in de gaten!",
+      "sideBox": { "enabled": false, "title": "", "items": "" },
+      "photos": [
+        {
+          "id": "ph_tpl_werkdag",
+          "dataUrl": "assets/voorbeeld/werkdag-breda.jpg",
+          "origName": "werkdag-breda.jpg",
+          "aspect": "wide",
+          "position": "sidebar",
+          "cutout": "rounded",
+          "caption": "Onderhoud aan de verhoogde baan en draaischijf op ons terrein in Breda.",
+          "heightMm": 52,
+          "cropBiasY": 0.4,
+          "fit": "cover"
+        }
+      ]
+    },
+    {
+      "id": "tpl_2026_05_dortmund",
+      "title": "Intermodellbau Dortmund",
+      "category": "Evenement",
+      "kicker": "16 T/M 19 APRIL 2026",
+      "author": "",
+      "frontpageWorthy": false,
+      "placement": "auto",
+      "autoPageGroup": "tpl_p3",
+      "sectionTitle": "",
+      "newPage": false,
+      "body": "Van 16 tot 19 april 2026 vindt de Intermodellbau beurs in Dortmund plaats. Dit is een van de grootste en meest veelzijdige modelbouwevenementen van Europa. Ook dit jaar zullen enkele leden van onze vereniging aanwezig zijn om inspiratie op te doen, nieuwe ontwikkelingen te bekijken en contacten te leggen met andere modelbouwers.\n\nIntermodellbau biedt een breed aanbod aan modelbouw, waaronder modelspoor, schepen, voertuigen en technische demonstraties. Vanuit Eindhoven is het ongeveer 2 uur rijden en zeer de moeite waard. Meer informatie vind je op: [www.intermodellbau.de →](https://www.intermodellbau.de)",
+      "sideBox": { "enabled": false, "title": "", "items": "" },
+      "photos": []
+    },
+    {
+      "id": "tpl_2026_06_bardienst",
+      "title": "Bardienstrooster & verenigingsnieuws",
+      "category": "Clubavond",
+      "kicker": "VERENIGINGSBERICHTEN",
+      "author": "",
+      "frontpageWorthy": false,
+      "placement": "auto",
+      "autoPageGroup": "tpl_p4",
+      "sectionTitle": "Kort nieuws & vooruitblik",
+      "newPage": true,
+      "body": "**Bardienstrooster:** Tijdens de komende clubavond maken we een nieuw bardienstrooster voor het komende seizoen. Leden kunnen zich ter plekke inschrijven voor één of meerdere momenten.\n\n**Deelnemen aan evenementen:** Gaat u dit voorjaar deelnemen aan een stoom-evenement in Nederland? Meld het in de WhatsAppgroep, zodat we waar mogelijk als vereniging samen kunnen deelnemen.\n\n**Datumwijziging stoomdag Best:** De demodag in buurthuis Kadans in Best is verplaatst van zaterdag 15 augustus naar **zaterdag 22 augustus** i.v.m. een geplande schoonmaak na de zomersluiting.\n\n**Clubkleding:** Ben Löring heeft alle bestelde clubkleding binnengekregen — deze ligt klaar om op te halen tijdens de ALV!",
+      "sideBox": { "enabled": false, "title": "", "items": "" },
+      "photos": []
+    },
+    {
+      "id": "tpl_2026_07_spoorwegmuseum",
+      "title": "Bezoek Spoorwegmuseum — 31 mei 2026",
+      "category": "Bezoek",
+      "kicker": "VERENIGINGSUITJE",
+      "author": "",
+      "frontpageWorthy": false,
+      "placement": "auto",
+      "autoPageGroup": "tpl_p4",
+      "sectionTitle": "",
+      "newPage": false,
+      "body": "Als vereniging willen we dit jaar weer eens samen op pad naar het Spoorwegmuseum in Utrecht. Een ideale gelegenheid om samen inspiratie op te doen, bij te praten en te genieten van al het moois dat het museum te bieden heeft.\n\nAls datum houden we voorlopig **zondag 31 mei 2026** aan. De reis willen we graag gezamenlijk met de trein maken — praktisch én helemaal in stijl!",
+      "sideBox": { "enabled": false, "title": "", "items": "" },
+      "photos": [
+        {
+          "id": "ph_tpl_spoorwegmuseum",
+          "dataUrl": "assets/voorbeeld/spoorwegmuseum.jpg",
+          "origName": "spoorwegmuseum.jpg",
+          "aspect": "wide",
+          "position": "sidebar",
+          "cutout": "rounded",
+          "caption": "Historisch materieel in het Spoorwegmuseum te Utrecht.",
+          "heightMm": 52,
+          "cropBiasY": 0.5,
+          "fit": "cover"
+        }
+      ]
+    },
+    {
+      "id": "tpl_2026_08_stoomweekend",
+      "title": "Stoomweekend 2026",
+      "category": "Evenement",
+      "kicker": "11 & 12 JULI • BREDA",
+      "author": "",
+      "frontpageWorthy": false,
+      "placement": "auto",
+      "autoPageGroup": "tpl_p4",
+      "sectionTitle": "",
+      "newPage": false,
+      "body": "De jaarlijkse open dag vindt voortaan gelijktijdig plaats met ons Stoomweekend! Zo hopen we zowel onze vaste bezoekers als extra gastrijders te verwelkomen. Op zaterdag sluiten we weer af met een gezamenlijke barbecue; de officiële uitnodiging met aanmeldformulier volgt binnenkort per e-mail.",
+      "sideBox": { "enabled": false, "title": "", "items": "" },
+      "photos": [
+        {
+          "id": "ph_tpl_stoomweekend",
+          "dataUrl": "assets/voorbeeld/stoomweekend-flyer.jpg",
+          "origName": "stoomweekend-flyer.jpg",
+          "aspect": "wide",
+          "position": "sidebar",
+          "cutout": "contain",
+          "caption": "Flyer Stoomweekend Stoomgroep Zuid — Breda.",
+          "heightMm": 52,
+          "cropBiasY": 0.5,
+          "fit": "contain"
+        }
+      ]
+    },
+    {
+      "id": "tpl_2026_09_bndestem",
+      "title": "Stoom en smeerolie vullen De Niervaert: resultaat van jaren priegelen aan stoomlocomotieven",
+      "category": "Evenement",
+      "kicker": "IN DE MEDIA • BN DESTEM • 12 APRIL 2026",
+      "author": "Wim van den Broek",
+      "frontpageWorthy": false,
+      "placement": "auto",
+      "sectionTitle": "In de media: BN DeStem over de Voorjaarsstoomdag",
+      "newPage": true,
+      "body": "In sporthal De Niervaert in Klundert hangt deze zondag eens niet de geur van zwetende zaalvoetballers, maar ruikt het naar een mengeling van verbrande steenkool, stoom en smeerolie. Niet zo gek, want de sportvloer is gevuld met honderden stoommodellen in alle soorten en maten.\n\nErik Bos heeft er de verre reis vanuit zijn woonplaats Groningen voor over om zijn NCS-locomotief uit de zogeheten 40-50 serie te showen. *\"Zodra ik eenmaal in mijn schuurtje aan het frezen en vijlen ben vergeet ik alle tijd\"*, vertelt hij. Met zijn 36 jaar is hij een van de jongere modelbouwers: *\"Ze noemen me het enige lid Stoomgroep Zuid afdeling Noord.\"*\n\nHet is de 41e keer dat de in Breda gevestigde vereniging de internationale Voorjaarsstoomdag houdt — ook Belgische en Duitse modelbouwers laten hun modellen zien. Voorzitter **Martin Stroetinga**: *\"Met Klundert als nieuwe locatie hopen we de jaarlijkse traditie te kunnen hervatten.\"* Oprichter **Erik-Jan Stroetinga** glimlacht bij het zien van de blauw beklede tafels vol vakmanschap: van oud-NS'ers tot tandartsen, advocaten en bakkers die zelf stoommachines op schaal uitrekenen en bouwen.\n\nOok oud-meubelmaker **Cor Stroomer (81)** uit Zeist en zijn zoon Edwin tonen hun NS 6317 ('De Beul') in schaal 1 op 8 — een gevaarte van 450 kilo dat met gemak 40 personen kan trekken. [Lees het volledige artikel op BN DeStem →](https://www.bndestem.nl/geertruidenberg/stoom-en-smeerolie-vullen-de-niervaert-resultaat-van-jaren-priegelen-aan-stoomlocomotieven~a1b91a9e/)",
+      "sideBox": { "enabled": false, "title": "", "items": "" },
+      "photos": [
+        {
+          "id": "ph_tpl_bndestem",
+          "dataUrl": "assets/voorbeeld/bn-destem-niervaert.jpg",
+          "origName": "bn-destem-niervaert.jpg",
+          "aspect": "wide",
+          "position": "top",
+          "cutout": "wide",
+          "caption": "In sporthal De Niervaert trokken de 200 modelbouwers op de Voorjaarsstoomdag veel bekijks. © Marcel Otterspeer/Pix4Profs",
+          "heightMm": 52,
+          "cropBiasY": 0.4,
+          "fit": "cover"
+        }
+      ]
+    }
+  ]
+}

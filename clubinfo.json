@@ -1,0 +1,32 @@
+{
+  "clubName": "Stoomgroep Zuid",
+  "publicationTitle": "S.G.Z. Nieuws",
+  "kicker": "N.V.M. STOOMGROEP ZUID • SINDS 1980",
+  "subtitle": "Verenigingsblad voor technische modelbouw",
+  "websiteLabel": "www.stoomgroepzuid.nl",
+  "websiteUrl": "https://www.stoomgroepzuid.nl",
+  "logoFile": "assets/sgz-logo-rond.png",
+  "calendarId": "30b0c7fe2cf242309f43e7c72442fcc30c0e6a48e4a668756a81aaa54eaa0232@group.calendar.google.com",
+  "calendarIcsUrl": "https://calendar.google.com/calendar/ical/30b0c7fe2cf242309f43e7c72442fcc30c0e6a48e4a668756a81aaa54eaa0232%40group.calendar.google.com/public/basic.ics",
+  "agendaFullUrl": "https://calendar.google.com/calendar/u/0?cid=MzBiMGM3ZmUyY2YyNDIzMDlmNDNlN2M3MjQ0MmZjYzMwYzBlNmE0OGU0YTY2ODc1NmE4MWFhYTU0ZWFhMDIzMkBncm91cC5jYWxlbmRhci5nb29nbGUuY29t",
+  "agendaFullLabel": "Bekijk volledige Google Agenda",
+  "agendaCount": 5,
+  "clubInfo": {
+    "clubbaanTitle": "Clubbaan Breda (Mastbos)",
+    "clubbaanAddress": "Reeptiend 23, 4836 AT Breda",
+    "clubavondenTitle": "Clubavonden Best (De Kadans)",
+    "clubavondenAddress": "Sint Jozefstraat 1, 5684 TS Best",
+    "iban": "NL41 INGB 0002 1922 58",
+    "archiveLabel": "SGZ Nieuws archief",
+    "archiveUrl": "https://stoomgroepzuid.stackstorage.com/s/s5VsLaUYvVbWwPu5/nl/login",
+    "archiveNote": "Wachtwoord: SGZ"
+  },
+  "board": [
+    { "role": "Voorzitter", "name": "Martin Stroetinga", "email": "Martinstroetinga@outlook.com" },
+    { "role": "Secretaris", "name": "Toin van Daal", "email": "Toin@toinvandaal.nl" },
+    { "role": "Penningmeester", "name": "Erik-Jan Stroetinga", "email": "E.stroetinga@gmail.com" },
+    { "role": "Lid / redactie", "name": "Niels Möhlmann", "email": "Niels.mohlmann@outlook.com" },
+    { "role": "Lid", "name": "Tonnie van Rooij", "email": "T.vanrooij@outlook.com" },
+    { "role": "Baanwerkgroep", "name": "Ben Löring", "email": "Ben-train@hotmail.com" }
+  ]
+}
