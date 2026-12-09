@@ -755,7 +755,7 @@
     const cap = ph.caption ? `<figcaption class="sgz-photo-cap">${capPrefix}${escHtml(ph.caption)}</figcaption>` : '';
     const cls = ['sgz-photo-block', `cutout-${cutout}`, isCircle ? 'is-circle' : '', extraClass].filter(Boolean).join(' ');
     return `
-      <figure class="${cls}">
+      <figure class="${cls}" data-preview-photo-id="${escHtml(ph.id)}">
         <div class="sgz-photo-frame" style="height:${h}mm; ${padStyle}">
           <img src="${ph.dataUrl}" alt="${escHtml(ph.caption || 'Foto')}" style="object-fit:${fit}; object-position:center ${bias}%;" />
         </div>
@@ -2291,17 +2291,105 @@
   // ============================================================================
   // 💡 BEGELEID AI-VOORSTELVENSTER NA SLIM INDELEN (KORTER / LANGER / FOTO)
   // ============================================================================
-  async function callGeminiSmallAdjust(art, direction, pageInfo) {
-    const curWords = (art.body || '').trim().split(/\s+/).filter(Boolean).length;
+  function countWords(str) {
+    return String(str || '').trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  function offlineLengthenTextVisibly(art, prevBody) {
+    const base = String(prevBody || '').trim();
+    const baseWords = countWords(base);
+    const cands = getFillCandidates(art);
+    const fallbackPool = [
+      ...cands,
+      `Ben je er de volgende keer ook graag bij of heb je vragen over dit onderwerp? Spreek het bestuur of een van de leden gerust even aan tijdens de komende clubavond of rijdag.`,
+      `De gezellige sfeer langs het spoor en het onderling uitwisselen van tips en bouwverhalen maken dit soort bijeenkomsten elke keer weer de moeite waard voor jong en oud.`,
+      `Meer foto's, details en het laatste verenigingsnieuws van **Stoomgroep Zuid** zijn zoals altijd terug te vinden op [${state.club.websiteLabel || 'www.stoomgroepzuid.nl'} →](${state.club.websiteUrl || 'https://www.stoomgroepzuid.nl'}).`
+    ];
+    const lowerBase = base.toLowerCase();
+    for (const para of fallbackPool) {
+      const probe = para.replace(/[*[\]()]/g, '').slice(0, 36).toLowerCase();
+      if (lowerBase.includes(probe)) continue;
+      // Probeer eerst de volledige alinea
+      const tryFull = base ? `${base}\n\n${para}` : para;
+      art.body = tryFull;
+      renderAndMeasureSync();
+      if (articlePageMetrics[art.id] && !articlePageMetrics[art.id].overflow && countWords(tryFull) > baseWords) {
+        return tryFull;
+      }
+      // Past een hele alinea nét niet? Probeer dan alleen de eerste zin!
+      const firstSent = (para.match(/^[^.!?]+[.!?]/) || [''])[0].trim();
+      if (firstSent && firstSent.length < para.length - 8) {
+        const tryShort = base ? `${base} ${firstSent}` : firstSent;
+        art.body = tryShort;
+        renderAndMeasureSync();
+        if (articlePageMetrics[art.id] && !articlePageMetrics[art.id].overflow && countWords(tryShort) > baseWords) {
+          return tryShort;
+        }
+      }
+    }
+    // Laatste veilige uitbreiding (korte 1-zins aanvulling) — NOOIT korter dan base!
+    const shortAdd = 'Alle leden zijn van harte welkom om aan te sluiten of mee te denken tijdens de komende bijeenkomst.';
+    if (!lowerBase.includes('van harte welkom om aan te sluiten')) {
+      const tryTiny = base ? `${base} ${shortAdd}` : shortAdd;
+      art.body = tryTiny;
+      renderAndMeasureSync();
+      if (!articlePageMetrics[art.id]?.overflow) return tryTiny;
+    }
+    art.body = base;
+    return base;
+  }
+
+  function offlineShortenTextVisibly(prevBody) {
+    const base = String(prevBody || '').trim();
+    const baseWords = countWords(base);
+    if (baseWords <= 14) return base;
+    const targetWords = Math.max(12, Math.round(baseWords * 0.80));
+    let cur = shortenDutchProse(base);
+
+    // Zorg dat er daadwerkelijk zichtbaar wordt ingekort (richting ~15-22% korter), zonder links of kernfeiten weg te gooien
+    for (let step = 0; step < 3 && countWords(cur) > targetWords; step++) {
+      const paras = cur.split(/\n\n+/).filter(Boolean);
+      let trimmedOne = false;
+      for (let p = paras.length - 1; p >= 0; p--) {
+        const sents = paras[p].match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [];
+        if (sents.length >= 2) {
+          // Kies liever een zin zonder URL/link om te schrappen
+          let dropIdx = -1;
+          for (let s = sents.length - 1; s >= 1; s--) {
+            if (!/https?:\/\/|www\.|\[[^\]]+\]\(/.test(sents[s])) {
+              dropIdx = s;
+              break;
+            }
+          }
+          if (dropIdx >= 1) {
+            sents.splice(dropIdx, 1);
+            paras[p] = sents.join('').trim();
+            cur = paras.join('\n\n').trim();
+            trimmedOne = true;
+            break;
+          }
+        }
+      }
+      if (!trimmedOne) break;
+    }
+    return (countWords(cur) < baseWords) ? cur : base;
+  }
+
+  async function callGeminiSmallAdjust(art, direction, pageInfo, strictRetryNote = '') {
+    const curWords = countWords(art.body);
     const isShorten = direction === 'shorten';
+    const targetShort = Math.max(18, Math.round(curWords * 0.78));
+    const targetLongMin = curWords + 28;
+    const targetLongMax = curWords + 55;
     const targetNote = isShorten
-      ? `Kort de tekst een KLEIN beetje in (ongeveer 15–22% korter, van ~${curWords} naar ~${Math.max(25, Math.round(curWords * 0.80))} woorden) zodat pagina ${pageInfo.pageNum || ''} meer ademruimte krijgt en strakker past.`
-      : `Maak de tekst een KLEIN beetje langer (voeg circa 30–50 extra woorden toe aan de ~${curWords} woorden) zodat pagina ${pageInfo.pageNum || ''} mooier en voller aansluit.`;
+      ? `DOEL: Kort de tekst DUIDELIJK in van ${curWords} naar circa ${targetShort} woorden (minimaal 15% korter; het resultaat MOET strikt minder woorden hebben dan ${curWords} woorden!).`
+      : `DOEL: Maak de tekst DUIDELIJK LANGER! BEHOUD de volledige bestaande tekst en breid deze natuurlijk uit met 2 à 3 warme zinnen (totaal tussen ${targetLongMin} en ${targetLongMax} woorden). HET RESULTAAT MAG ABSOLUUT NIET KORTER ZIJN DAN ${curWords} WOORDEN!`;
 
     const prompt = [
       'Je bent eindredacteur van S.G.Z. Nieuws (clubblad van modelstoomvereniging N.V.M. Stoomgroep Zuid).',
       'Schrijf in warm, toegankelijk, hedendaags Nederlands.',
       targetNote,
+      strictRetryNote || '',
       'REGELS:',
       '- Behoud ALLE feiten, namen, data, tijden, locaties en markdown-links ([tekst](url)).',
       '- Verzin GEEN valse feiten, namen of data.',
@@ -2309,9 +2397,10 @@
       '',
       `Titel: ${art.title || '(zonder titel)'}`,
       `Categorie: ${art.category || 'Clubnieuws'}`,
+      `Huidig aantal woorden: ${curWords}`,
       'Huidige tekst:',
       art.body || ''
-    ].join('\n');
+    ].filter(Boolean).join('\n');
 
     const { text } = await fetchGeminiGenerate([{ text: prompt }], 0.45);
     return text.trim();
@@ -2640,14 +2729,38 @@
 
     aiBusy = true;
     const prevBody = art.body || '';
-    const beforeWords = prevBody.trim().split(/\s+/).filter(Boolean).length;
+    const beforeWords = countWords(prevBody);
     let usedGemini = false;
 
     try {
       if (aiGeminiKey) {
         try {
-          const aiText = await callGeminiSmallAdjust(art, sugg.type, { pageNum: sugg.pageNum });
-          if (aiText) {
+          let aiText = await callGeminiSmallAdjust(art, sugg.type, { pageNum: sugg.pageNum });
+          let aiW = countWords(aiText);
+
+          // Strikte richting-bewaking: "langer" mag NOOIT korter worden, en "korter" mag NOOIT langer worden!
+          if (sugg.type === 'lengthen' && aiW <= beforeWords + 5) {
+            aiText = await callGeminiSmallAdjust(
+              art,
+              'lengthen',
+              { pageNum: sugg.pageNum },
+              `LET OP: Je vorige poging had maar ${aiW} woorden (niet langer dan de ${beforeWords} woorden van het origineel). Voeg echt 30 tot 50 woorden toe zonder bestaande zinnen te schrappen!`
+            );
+            aiW = countWords(aiText);
+          } else if (sugg.type === 'shorten' && aiW >= beforeWords - 3) {
+            aiText = await callGeminiSmallAdjust(
+              art,
+              'shorten',
+              { pageNum: sugg.pageNum },
+              `LET OP: Je vorige poging had nog ${aiW} woorden (origineel: ${beforeWords}). Kort echt zichtbaar in tot maximaal ${Math.max(16, Math.round(beforeWords * 0.80))} woorden!`
+            );
+            aiW = countWords(aiText);
+          }
+
+          const validDir = (sugg.type === 'lengthen' && aiW > beforeWords)
+            || (sugg.type === 'shorten' && aiW < beforeWords);
+
+          if (aiText && validDir) {
             art.body = aiText;
             usedGemini = true;
           }
@@ -2658,71 +2771,50 @@
 
       if (!usedGemini) {
         if (sugg.type === 'lengthen') {
-          art.body = cleanDutchProse(prevBody);
-          const cands = getFillCandidates(art);
-          const fallbackPool = [
-            ...cands,
-            `Ben je er de volgende keer ook graag bij of heb je vragen over dit onderwerp? Spreek het bestuur of een van de leden gerust even aan tijdens de komende clubavond of rijdag.`,
-            `Meer foto's, details en het laatste verenigingsnieuws van **Stoomgroep Zuid** zijn zoals altijd terug te vinden op [${state.club.websiteLabel || 'www.stoomgroepzuid.nl'} →](${state.club.websiteUrl || 'https://www.stoomgroepzuid.nl'}).`
-          ];
-          for (const para of fallbackPool) {
-            const tryBody = art.body ? `${art.body}\n\n${para}` : para;
-            art.body = tryBody;
-            renderAndMeasureSync();
-            const m = articlePageMetrics[art.id];
-            if (m && !m.overflow) break;
-            // Als hele alinea nét overloopt, probeer alleen de eerste zin
-            const firstSent = (para.match(/^[^.!?]+[.!?]/) || [''])[0].trim();
-            if (firstSent && firstSent.length < para.length - 10) {
-              art.body = prevBody ? `${cleanDutchProse(prevBody)}\n\n${firstSent}` : firstSent;
-              renderAndMeasureSync();
-              const m2 = articlePageMetrics[art.id];
-              if (m2 && !m2.overflow) break;
-            }
-            art.body = prevBody;
-          }
+          art.body = offlineLengthenTextVisibly(art, prevBody);
         } else if (sugg.type === 'shorten') {
-          let trimmed = shortenDutchProse(prevBody);
-          if (trimmed.length >= prevBody.length * 0.94) {
-            const paras = trimmed.split(/\n\n+/).filter(Boolean);
-            for (let p = paras.length - 1; p >= 0; p--) {
-              const sents = paras[p].match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [];
-              if (sents.length >= 2) {
-                const candidateLast = sents[sents.length - 1];
-                if (!/https?:\/\/|www\.|\[[^\]]+\]\(/.test(candidateLast)) {
-                  paras[p] = sents.slice(0, -1).join('').trim();
-                  trimmed = paras.join('\n\n');
-                  break;
-                }
-              }
-            }
-          }
-          art.body = trimmed || prevBody;
+          art.body = offlineShortenTextVisibly(prevBody);
         }
       } else {
-        // Controleer dat ook Gemini-aanpassing nul overloop geeft
+        // Controleer dat een Gemini-uitbreiding nul overloop geeft, maar snoei NOOIT terug onder beforeWords!
         renderAndMeasureSync();
         const m = articlePageMetrics[art.id];
         if (sugg.type === 'lengthen' && m && m.overflow) {
-          // Verkort laatste zin als Gemini iets te enthousiast was
           const sents = (art.body || '').match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [];
+          let fixedWithoutShrinking = false;
           while (sents.length > 2) {
             sents.pop();
-            art.body = sents.join('').trim();
+            const candidate = sents.join('').trim();
+            if (countWords(candidate) <= beforeWords) break;
+            art.body = candidate;
             renderAndMeasureSync();
-            if (!articlePageMetrics[art.id]?.overflow) break;
+            if (!articlePageMetrics[art.id]?.overflow) {
+              fixedWithoutShrinking = true;
+              break;
+            }
+          }
+          if (!fixedWithoutShrinking) {
+            // Val veilig terug op subtiele 1-zins uitbreiding zodat het gegarandeerd LANGER én zonder overloop blijft!
+            art.body = offlineLengthenTextVisibly(art, prevBody);
           }
         }
       }
 
-      const afterWords = (art.body || '').trim().split(/\s+/).filter(Boolean).length;
+      // Ultieme veiligheidscheck op richting
+      if (sugg.type === 'lengthen' && countWords(art.body) < beforeWords) {
+        art.body = prevBody;
+      } else if (sugg.type === 'shorten' && countWords(art.body) > beforeWords) {
+        art.body = offlineShortenTextVisibly(prevBody);
+      }
+
+      const afterWords = countWords(art.body);
       const diff = afterWords - beforeWords;
       art.updatedAt = new Date().toISOString();
       sugg.undoSnap = { artId: art.id, body: prevBody };
       sugg.applied = true;
       const via = usedGemini ? 'Gemini AI' : 'slimme teksthulp';
       sugg.resultNote = diff === 0
-        ? `Tekst opgeschoond (${via})`
+        ? (sugg.type === 'lengthen' ? 'Pagina zit al strak vol (niet ingekort)' : `Tekst opgeschoond (${via})`)
         : `${diff > 0 ? `+${diff}` : diff} woorden (${via})`;
 
       selectedArticleId = art.id;
@@ -4202,9 +4294,10 @@ ${cssText}
     if (mode === 'fill') {
       const freePct = Math.max(0, 92 - pct);
       const extraWords = Math.min(130, Math.max(35, Math.round(freePct * 3.5)));
-      goalText = `DOEL: Herschrijf de tekst vlot en verzorgd én vul het artikel natuurlijk aan met ongeveer ${extraWords} extra woorden (huidige paginavulling is ${pct}%, doel is circa 90–94% zodat de A4-pagina mooi gevuld is). BELANGRIJK: verzin GEEN valse feiten, namen, data of cijfers — vul uitsluitend aan met natuurlijke overgangen, sfeer, context over de hobby/vereniging en een warme afsluiting of uitnodiging aan de leden.`;
+      goalText = `DOEL: BEHOUD de volledige bestaande tekst (maak hem NOOIT korter dan de huidige ${curWords} woorden!) en vul het artikel natuurlijk aan met ongeveer ${extraWords} extra woorden (totaal circa ${curWords + extraWords} woorden, huidige paginavulling is ${pct}%, doel ~90–94%). BELANGRIJK: verzin GEEN valse feiten, namen, data of cijfers — vul uitsluitend aan met natuurlijke overgangen, sfeer, context over de hobby/vereniging en een warme afsluiting.`;
     } else if (mode === 'shorten') {
-      goalText = `DOEL: Kort de tekst met ongeveer 20–30% in (huidig aantal woorden: ${curWords}, pagina ${isOver ? 'loopt over' : `is ${pct}% gevuld`}) zodat het artikel compacter en vlotter leest, zonder belangrijke feiten, namen, data of links te verliezen.`;
+      const targetShort = Math.max(18, Math.round(curWords * 0.75));
+      goalText = `DOEL: Kort de tekst DUIDELIJK met 20–25% in (van ${curWords} naar circa ${targetShort} woorden — het resultaat MOET strikt minder woorden hebben dan ${curWords}!) zodat het artikel compacter en vlotter leest, zonder belangrijke feiten, namen, data of links te verliezen.`;
     } else {
       goalText = `DOEL: Herschrijf de tekst zodat hij vloeiender, warmer en professioneler leest voor het clubblad (houd ongeveer dezelfde lengte aan, ±10%). Verdeel in prettige alinea's van 2–3 zinnen en behoud alle feiten, namen, data en markdown-links.`;
     }
@@ -4283,15 +4376,31 @@ ${cssText}
     // Zorg voor actuele paginameting vóór bewerking
     renderAndMeasureSync();
     const beforeM = articlePageMetrics[art.id] || { pageNum: 1, usedPct: 70, overflow: false };
+    const origBody = art.body || '';
+    const beforeWords = countWords(origBody);
     let usedGemini = false;
     let fallbackReason = '';
 
     if (aiGeminiKey) {
       updateAiStatusLine('<strong>Gemini AI is aan het schrijven...</strong>');
       try {
-        const aiText = await callGeminiRewrite(art, mode, beforeM);
-        art.body = aiText;
-        usedGemini = true;
+        let aiText = await callGeminiRewrite(art, mode, beforeM);
+        let aiW = countWords(aiText);
+        // Strikte richting-bewaking: 'fill' mag nooit korter worden, 'shorten' nooit langer!
+        if (mode === 'fill' && aiW <= beforeWords + 4) {
+          aiText = await callGeminiSmallAdjust(art, 'lengthen', beforeM, `LET OP: Je vorige antwoord had maar ${aiW} woorden. Maak het echt langer dan ${beforeWords} woorden!`);
+          aiW = countWords(aiText);
+        } else if (mode === 'shorten' && aiW >= beforeWords - 3) {
+          aiText = await callGeminiSmallAdjust(art, 'shorten', beforeM, `LET OP: Je vorige antwoord had nog ${aiW} woorden. Kort echt zichtbaar in tot minder dan ${beforeWords} woorden!`);
+          aiW = countWords(aiText);
+        }
+        const okDir = mode === 'rewrite'
+          || (mode === 'fill' && aiW > beforeWords)
+          || (mode === 'shorten' && aiW < beforeWords);
+        if (aiText && okDir) {
+          art.body = aiText;
+          usedGemini = true;
+        }
       } catch (err) {
         console.warn('Gemini AI fout, schakel over naar offline schrijfhulp:', err);
         fallbackReason = err.message;
@@ -4307,17 +4416,14 @@ ${cssText}
           art.body = cleanDutchProse(art.body);
         }
       } else if (mode === 'shorten') {
-        art.body = shortenDutchProse(art.body);
+        art.body = offlineShortenTextVisibly(origBody);
         if (art.photos && art.photos.length && (beforeM.overflow || beforeM.usedPct > 94)) {
           art.photos.forEach(p => { p.heightMm = Math.max(34, (p.heightMm || 48) - 6); });
         }
       } else if (mode === 'fill') {
-        // 1. Eerst bestaande tekst netjes maken
-        art.body = cleanDutchProse(art.body);
+        art.body = offlineLengthenTextVisibly(art, origBody);
         renderAndMeasureSync();
         let curM = articlePageMetrics[art.id] || beforeM;
-
-        // 2. Indien er foto's zijn en er is ruimte, vergroot de fotohoogte subtiel
         const effFill = (m) => Math.min(m.usedPct, m.colUsedPct ?? m.usedPct);
         if (art.photos && art.photos.length && !curM.overflow && effFill(curM) < 88) {
           const prevH = art.photos.map(p => p.heightMm || 48);
@@ -4327,27 +4433,7 @@ ${cssText}
           if (curM.overflow) {
             art.photos.forEach((p, idx) => { p.heightMm = prevH[idx]; });
             renderAndMeasureSync();
-            curM = articlePageMetrics[art.id] || curM;
           }
-        }
-
-        // 3. Voeg stapsgewijs tot 2 passende, feitelijk neutrale SGZ-alinea's toe zolang de pagina/kolom < 88% is
-        const candidates = getFillCandidates(art);
-        let addedCount = 0;
-        for (const para of candidates) {
-          if (addedCount >= 2 || curM.overflow || effFill(curM) >= 88) break;
-          const prevBody = art.body;
-          art.body = prevBody ? `${prevBody}\n\n${para}` : para;
-          renderAndMeasureSync();
-          const nextM = articlePageMetrics[art.id] || curM;
-          if (nextM.overflow) {
-            // Net te vol → rol laatste alinea terug zodat de pagina strak blijft!
-            art.body = prevBody;
-            renderAndMeasureSync();
-            break;
-          }
-          curM = nextM;
-          addedCount++;
         }
       }
     } else {
@@ -4359,6 +4445,13 @@ ${cssText}
       } else if (mode === 'shorten' && art.photos?.length && postM.overflow) {
         art.photos.forEach(p => { p.heightMm = Math.max(34, (p.heightMm || 48) - 6); });
       }
+    }
+
+    // Ultieme richting-veiligheidscheck
+    if (mode === 'fill' && countWords(art.body) < beforeWords) {
+      art.body = origBody;
+    } else if (mode === 'shorten' && countWords(art.body) > beforeWords) {
+      art.body = offlineShortenTextVisibly(origBody);
     }
 
     art.updatedAt = new Date().toISOString();
@@ -4412,6 +4505,131 @@ ${cssText}
     renderAndMeasureSync();
     updateAiStatusLine('Originele tekst hersteld.');
     showToast('Originele tekst teruggezet.');
+  }
+
+  // ============================================================================
+  // ✏️ DIRECT BIJSCHRIFT BEWERKEN DOOR OP EEN FOTO IN HET VOORBEELD TE KLIKKEN
+  // ============================================================================
+  let quickCaptionCtx = null; // { art, ph, photoIdx, prevCaption }
+
+  function findPhotoById(photoId) {
+    for (const art of (state.articles || [])) {
+      const idx = (art.photos || []).findIndex(p => p.id === photoId);
+      if (idx >= 0) return { art, ph: art.photos[idx], photoIdx: idx };
+    }
+    return null;
+  }
+
+  function applyLiveCaptionDom(photoId, captionText, cutout) {
+    const fig = elPreviewStage?.querySelector(`[data-preview-photo-id="${CSS.escape(photoId)}"]`);
+    if (!fig) return;
+    let capEl = fig.querySelector('.sgz-photo-cap');
+    const clean = String(captionText || '').trim();
+    if (!clean) {
+      if (capEl) capEl.remove();
+      return;
+    }
+    if (!capEl) {
+      capEl = document.createElement('figcaption');
+      capEl.className = 'sgz-photo-cap';
+      fig.appendChild(capEl);
+    }
+    const isCircle = cutout === 'circle';
+    const prefix = (cutout === 'polaroid' || isCircle) ? '' : '— ';
+    capEl.textContent = `${prefix}${clean}`;
+  }
+
+  function openQuickCaptionPopover(photoId, anchorEl) {
+    const found = findPhotoById(photoId);
+    const pop = $('photoCaptionPopover');
+    const inp = $('qcInput');
+    if (!found || !pop || !inp) return;
+
+    // Als er nog een andere open stond, sla die eerst netjes op
+    if (quickCaptionCtx && quickCaptionCtx.ph.id !== photoId) {
+      closeQuickCaptionPopover(true);
+    }
+
+    const { art, ph, photoIdx } = found;
+    quickCaptionCtx = { art, ph, photoIdx, prevCaption: ph.caption || '' };
+
+    const thumb = $('qcThumb');
+    const lbl = $('qcArtLabel');
+    if (thumb) thumb.src = ph.dataUrl || '';
+    if (lbl) lbl.textContent = `Bij: ${art.title || 'Artikel'}`;
+    inp.value = ph.caption || '';
+
+    pop.hidden = false;
+
+    // Positioneer de popover netjes bij de aangeklikte foto (altijd 100% binnen het scherm!)
+    const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: window.innerWidth / 2, bottom: window.innerHeight / 2, top: window.innerHeight / 2, width: 0 };
+    const popW = pop.offsetWidth || 370;
+    const popH = pop.offsetHeight || 165;
+    let left = rect.left + (rect.width / 2) - (popW / 2);
+    left = Math.max(12, Math.min(window.innerWidth - popW - 12, left));
+    let top = rect.bottom + 10;
+    if (top + popH > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - popH - 10);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+
+    requestAnimationFrame(() => {
+      inp.focus();
+      inp.select();
+    });
+  }
+
+  function closeQuickCaptionPopover(saveChanges = true) {
+    const pop = $('photoCaptionPopover');
+    if (pop) pop.hidden = true;
+    if (!quickCaptionCtx) return;
+
+    const { art, ph, prevCaption } = quickCaptionCtx;
+    quickCaptionCtx = null;
+
+    if (!saveChanges) {
+      ph.caption = prevCaption;
+      renderPreview();
+      if (selectedArticleId === art.id) renderPhotoEditorList(art);
+      return;
+    }
+
+    const changed = (ph.caption || '') !== prevCaption;
+    if (changed) {
+      art.updatedAt = new Date().toISOString();
+      saveState();
+      if (selectedArticleId === art.id) renderPhotoEditorList(art);
+      renderPreview();
+      showToast('Bijschrift opgeslagen!');
+    }
+  }
+
+  async function generateQuickCaptionAi() {
+    if (!quickCaptionCtx) return;
+    const { art, ph, photoIdx } = quickCaptionCtx;
+    const btn = $('btnQcAi');
+    const inp = $('qcInput');
+    if (btn) { btn.disabled = true; btn.textContent = '✨ Bezig...'; }
+    try {
+      let nextCap = '';
+      if (aiGeminiKey) {
+        try {
+          nextCap = await callGeminiPhotoCaption(art, ph);
+        } catch (err) {
+          console.warn('Gemini bijschrift mislukt, val terug op offline:', err);
+        }
+      }
+      if (!nextCap) {
+        ph._capVariant = (ph._capVariant || 0) + 1;
+        nextCap = generateOfflinePhotoCaption(art, ph, photoIdx);
+      }
+      ph.caption = nextCap;
+      if (inp) { inp.value = nextCap; inp.focus(); inp.select(); }
+      applyLiveCaptionDom(ph.id, nextCap, ph.cutout || 'rounded');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✨ AI-voorstel'; }
+    }
   }
 
   // ============================================================================
@@ -5138,6 +5356,12 @@ ${cssText}
         }
         return;
       }
+      const photoEl = e.target.closest('[data-preview-photo-id]');
+      if (photoEl) {
+        e.stopPropagation();
+        openQuickCaptionPopover(photoEl.dataset.previewPhotoId, photoEl);
+        return;
+      }
       if (e.target.closest('a')) return; // Links blijven gewoon klikbaar
       const artEl = e.target.closest('[data-preview-art-id]');
       if (!artEl) return;
@@ -5158,6 +5382,30 @@ ${cssText}
         if (f) await handleSlotPhotoUpload(f);
       });
     }
+
+    // Snelle bijschrift-editor popover (bij klik op foto in voorbeeld)
+    if ($('qcInput')) {
+      $('qcInput').addEventListener('input', (e) => {
+        if (!quickCaptionCtx) return;
+        const val = e.target.value;
+        quickCaptionCtx.ph.caption = val;
+        applyLiveCaptionDom(quickCaptionCtx.ph.id, val, quickCaptionCtx.ph.cutout || 'rounded');
+      });
+      $('qcInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); closeQuickCaptionPopover(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeQuickCaptionPopover(false); }
+      });
+    }
+    if ($('btnQcSave')) $('btnQcSave').addEventListener('click', () => closeQuickCaptionPopover(true));
+    if ($('btnQcCancel')) $('btnQcCancel').addEventListener('click', () => closeQuickCaptionPopover(false));
+    if ($('btnQcClose')) $('btnQcClose').addEventListener('click', () => closeQuickCaptionPopover(true));
+    if ($('btnQcAi')) $('btnQcAi').addEventListener('click', generateQuickCaptionAi);
+    document.addEventListener('mousedown', (e) => {
+      const pop = $('photoCaptionPopover');
+      if (!pop || pop.hidden) return;
+      if (pop.contains(e.target) || e.target.closest('[data-preview-photo-id]')) return;
+      closeQuickCaptionPopover(true);
+    });
 
     // Begeleid AI-voorstelvenster (korter / langer / foto uploaden)
     if ($('btnOpenAiSuggestions')) {

@@ -2096,9 +2096,115 @@ body.is-resizing {
   flex-shrink: 0;
 }
 
+/* Klikbare foto's in live voorbeeld voor direct bijschrift aanpassen (alleen scherm, NOOIT in PDF!) */
+.preview-stage .sgz-photo-block[data-preview-photo-id] {
+  position: relative;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: box-shadow 0.15s ease;
+}
+.preview-stage .sgz-photo-block[data-preview-photo-id]:hover {
+  box-shadow: 0 0 0 2.5px var(--brass), 0 4px 12px rgba(36, 64, 94, 0.16);
+}
+.preview-stage .sgz-photo-block[data-preview-photo-id]:hover::after {
+  content: '✏️ Klik voor bijschrift';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(27, 48, 72, 0.9);
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 6.8pt;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+/* Zwevende snelle bijschrift-editor */
+.sgz-caption-popover {
+  position: fixed;
+  z-index: 950;
+  width: min(370px, calc(100vw - 24px));
+  background: #FFFFFF;
+  border: 1px solid #C8D4E1;
+  border-radius: 13px;
+  box-shadow: 0 18px 40px rgba(15, 29, 44, 0.26), 0 2px 8px rgba(15, 29, 44, 0.1);
+  overflow: hidden;
+  animation: sgzAiWinIn 0.14s ease-out;
+}
+.sgz-caption-popover[hidden] { display: none !important; }
+.sgz-cap-pop-bar {
+  height: 3px;
+  background: linear-gradient(90deg, var(--slate-deep) 0%, var(--slate-deep) 65%, var(--brass) 65%, var(--brass) 100%);
+}
+.sgz-cap-pop-head {
+  padding: 10px 12px 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-bottom: 1px solid var(--border);
+  background: #FAFBFC;
+}
+.sgz-cap-pop-thumb {
+  width: 46px;
+  height: 36px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  flex-shrink: 0;
+}
+.sgz-cap-pop-title {
+  font-family: var(--font-serif);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--slate-deep);
+  line-height: 1.2;
+}
+.sgz-cap-pop-sub {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+.sgz-cap-pop-body {
+  padding: 10px 12px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.sgz-cap-pop-body input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #C8D4E1;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.sgz-cap-pop-body input:focus {
+  outline: none;
+  border-color: var(--slate-deep);
+  box-shadow: 0 0 0 3px rgba(36, 64, 94, 0.12);
+}
+.sgz-cap-pop-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 /* Exact A4 Print / PDF */
 @media print {
-  .sgz-photo-slot, .sgz-ai-window { display: none !important; }
+  .sgz-photo-slot, .sgz-ai-window, .sgz-caption-popover { display: none !important; }
+  .preview-stage .sgz-photo-block[data-preview-photo-id]:hover { box-shadow: none !important; }
+  .preview-stage .sgz-photo-block[data-preview-photo-id]:hover::after { display: none !important; }
   .preview-stage [data-preview-art-id].preview-art-highlight { animation: none !important; box-shadow: none !important; background: transparent !important; }
   @page { size: A4 portrait; margin: 0; }
   html, body { background: #FFFFFF !important; height: auto !important; overflow: visible !important; }

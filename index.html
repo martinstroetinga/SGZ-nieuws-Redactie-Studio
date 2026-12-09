@@ -461,6 +461,29 @@
     </main>
   </div>
 
+  <!-- SNELLE BIJSCHRIFT-EDITOR BIJ KLIK OP EEN FOTO IN HET VOORBEELD -->
+  <div id="photoCaptionPopover" class="sgz-caption-popover" role="dialog" aria-label="Bijschrift aanpassen" hidden>
+    <div class="sgz-cap-pop-bar"></div>
+    <div class="sgz-cap-pop-head">
+      <img id="qcThumb" class="sgz-cap-pop-thumb" src="" alt="" />
+      <div style="min-width:0; flex:1;">
+        <div class="sgz-cap-pop-title">Bijschrift aanpassen</div>
+        <div id="qcArtLabel" class="sgz-cap-pop-sub"></div>
+      </div>
+      <button id="btnQcClose" class="sgz-ai-win-close" type="button" aria-label="Sluiten">✕</button>
+    </div>
+    <div class="sgz-cap-pop-body">
+      <input id="qcInput" type="text" placeholder="Typ hier het bijschrift onder deze foto (of laat leeg)..." />
+      <div class="sgz-cap-pop-actions">
+        <button id="btnQcAi" class="btn btn-outline btn-xs" type="button" title="Genereer automatisch een passend bijschrift voor deze foto">✨ AI-voorstel</button>
+        <div style="display:flex; gap:6px; margin-left:auto;">
+          <button id="btnQcCancel" class="btn btn-outline btn-xs" type="button">Annuleren</button>
+          <button id="btnQcSave" class="btn btn-navy btn-xs" type="button">Opslaan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- DUIDELIJKE BEVESTIGINGSMODAL (WERKT ALTIJD, OOK ALS BROWSER CONFIRM BLOKKEERT) -->
   <div id="confirmModal" class="sgz-modal-backdrop" hidden>
     <div class="sgz-modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
