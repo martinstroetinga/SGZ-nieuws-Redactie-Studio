@@ -1056,35 +1056,6 @@
       });
     }
 
-    // Voeg eventuele vervolg-fotopagina's toe als er extra paginaruimte beschikbaar is
-    if (Array.isArray(opts.extraPhotoPages) && opts.extraPhotoPages.length > 0) {
-      for (const ep of opts.extraPhotoPages) {
-        pages.push({
-          type: 'photo_continuation',
-          sectionTitle: `Foto's bij: ${ep.artTitle || 'Verenigingsnieuws'}`,
-          kicker: ep.kicker || 'FOTOVERVOLG',
-          tocTitle: `Foto's: ${ep.artTitle || 'Verenigingsnieuws'}`,
-          sourceArtId: ep.artId,
-          photos: ep.photos
-        });
-      }
-    }
-
-    // Respecteer het door de redacteur ingestelde maximale aantal pagina's (tenzij ignoreBudget)
-    if (!opts.ignoreBudget && state.maxPages >= 1 && pages.length > state.maxPages) {
-      const kept = pages.slice(0, state.maxPages);
-      const dropped = pages.slice(state.maxPages);
-      for (const dpg of dropped) {
-        for (const a of (dpg.articles || [])) {
-          layoutWarnings.hiddenArticleIds.add(a.id);
-          layoutWarnings.artMessages.set(a.id, 'Artikel past niet op het huidige aantal pagina\'s — maak een nieuwe pagina aan (+)');
-          autoLayoutInfo[a.id] = { pageNum: null, effLayout: 'hidden', roleLabel: 'Past niet', isAuto: true };
-        }
-      }
-      kept[kept.length - 1].includeColophon = true;
-      return kept;
-    }
-
     // Colofon altijd op de laatste pagina
     pages[pages.length - 1].includeColophon = true;
     return pages;
@@ -1315,7 +1286,11 @@
       if (allPhotos.length >= 5) {
         leftInlinePhotos = allPhotos.slice(0, 2);
         stripPhotos = allPhotos.slice(2, 5);
-      } else if (allPhotos.length === 3 && pg.articles.length >= 1) {
+      } else if (allPhotos.length === 4 && pg.articles.length === 1 && (pg.articles[0].body || '').length < 950) {
+        leftInlinePhotos = [allPhotos[3]];
+        stripPhotos = allPhotos.slice(0, 3);
+      } else if (allPhotos.length === 3 && pg.articles.length === 1 && (pg.articles[0].body || '').length < 900) {
+        // Bij 1 kort artikel past de 3e foto mooi breed onder de tekst, anders netjes in de fotostrook rechts!
         stripPhotos = allPhotos.slice(0, 2);
         bottomHero = allPhotos[2];
       }
@@ -1717,12 +1692,30 @@
         const pageArts = artIds.map(id => state.articles.find(a => a.id === id)).filter(Boolean);
         if (!pageArts.length) continue;
 
-        // Stap A: Snijd foto's op deze overlopende pagina compacter bij (tot min 28mm; flyers blijven heel)
-        const shrinkable = pageArts.flatMap(a => a.photos || []).filter(p => canCropPhoto(p) && ((p.heightMm || 48) > 28 || ['wide', 'square', 'circle'].includes(p.cutout)));
+        // Stap A0: Staat een 'auto' foto in een te hoge fotostrook terwijl er ONDER de tekst nog ruimte is? Zet hem dan netjes onder de tekst!
+        const repMain = content.querySelector('.sgz-report-main');
+        const stripBody = content.querySelector('.sgz-strip-body');
+        if (repMain && stripBody) {
+          const leftH = Array.from(repMain.children).reduce((s, c) => s + c.offsetHeight, 0);
+          const rightH = Array.from(stripBody.children).reduce((s, c) => s + c.offsetHeight + 8, 0);
+          if (rightH > leftH + 28) {
+            const movable = pageArts.flatMap(a => a.photos || []).filter(p => !p.position || p.position === 'auto');
+            if (movable.length >= 2) {
+              const cand = movable[movable.length - 1];
+              cand.position = 'below';
+              cand.heightMm = Math.min(cand.heightMm || 44, 42);
+              fixedSomething = true;
+              break;
+            }
+          }
+        }
+
+        // Stap A: Snijd foto's op deze overlopende pagina compacter bij (tot min 26mm; flyers blijven heel)
+        const shrinkable = pageArts.flatMap(a => a.photos || []).filter(p => canCropPhoto(p) && ((p.heightMm || 48) > 26 || ['wide', 'square', 'circle'].includes(p.cutout)));
         if (shrinkable.length > 0) {
           shrinkable.forEach(p => {
             if (['wide', 'square', 'circle'].includes(p.cutout)) p.cutout = 'rounded';
-            p.heightMm = Math.max(28, (p.heightMm || 48) - 4);
+            p.heightMm = Math.max(26, (p.heightMm || 48) - 4);
           });
           fixedSomething = true;
           break;
@@ -2021,9 +2014,10 @@
         }
       }
 
-      // Geval B: Binnenpagina met fotostrook waar in de zijbalk nog >= 34mm plek is (< 4 foto's)
+      // Geval B: Binnenpagina met fotostrook — check zowel de rechter fotostrook als open ruimte ONDER de tekst links!
       const stripBody = content.querySelector('.sgz-strip-body');
       const repGrid = content.querySelector('.sgz-report-grid');
+      const repMain = content.querySelector('.sgz-report-main');
       if (stripBody && repGrid) {
         const curStripFigs = Array.from(stripBody.children).filter(c => !c.classList.contains('sgz-photo-slot'));
         const stripUsedH = curStripFigs.reduce((s, c) => s + c.offsetHeight + 10, 0);
@@ -2031,6 +2025,30 @@
         const colH = colophon ? colophon.offsetHeight + 14 : 0;
         const maxStripH = Math.max(repGrid.offsetHeight, (footer.offsetTop - content.offsetTop - colH - 16));
         const freeStripMm = (maxStripH - stripUsedH) / pxPerMm;
+
+        // Meet ook of er onder de tekst links veel ruimte vrij is naast de fotostrook
+        let freeMainMm = 0;
+        if (repMain) {
+          const leftKids = Array.from(repMain.children).filter(c => !c.classList.contains('sgz-photo-slot'));
+          const leftGap = parseFloat(getComputedStyle(repMain).rowGap || getComputedStyle(repMain).gap) || 8;
+          const leftH = leftKids.reduce((s, c, i) => s + c.offsetHeight + (i > 0 ? leftGap : 0), 0);
+          freeMainMm = (maxStripH - leftH) / pxPerMm;
+        }
+
+        if (freeMainMm >= 42 && freeMainMm >= freeStripMm + 12) {
+          const art = pickArtForSlot();
+          slots.push({
+            id: makeId('slot'),
+            pageIdx: pIdx,
+            location: 'report_main',
+            position: 'below',
+            artId: art.id,
+            artTitle: art.title || '',
+            heightMm: Math.max(34, Math.min(54, Math.floor(freeMainMm - 10))),
+            hint: makeHint(art)
+          });
+          return;
+        }
         if (curStripFigs.length < 4 && freeStripMm >= 34) {
           const art = pickArtForSlot();
           slots.push({
@@ -2105,6 +2123,8 @@
       let beforeNode = null;
       if (slot.location === 'strip') {
         parent = pageEl.querySelector('.sgz-strip-body');
+      } else if (slot.location === 'report_main') {
+        parent = pageEl.querySelector('.sgz-report-main');
       } else if (slot.location === 'front_main') {
         parent = pageEl.querySelector('.sgz-front-main');
       } else {
@@ -2129,6 +2149,79 @@
       validSlots.push(slot);
     }
     suggestedPhotoSlots = validSlots;
+  }
+
+  function autoFitArticlePhotosOnLivePreview(artId, newPhotoIds = []) {
+    // Past nieuw toegevoegde foto's slim aan zodat ze direct passen in open ruimte onder tekst of in de fotostrook (0 overloop!)
+    const art = state.articles.find(a => a.id === artId);
+    if (!art || !art.photos?.length) return false;
+
+    const getPageState = () => {
+      elPreviewStage.innerHTML = buildAllPagesHtml();
+      applyZoom();
+      const pageEl = Array.from(elPreviewStage.querySelectorAll('.sgz-page'))
+        .find(pg => (pg.dataset.artIds || '').split(',').includes(artId));
+      if (!pageEl) return { overPx: 0, pageEl: null, pageArts: [] };
+      const content = pageEl.querySelector('.sgz-page-content');
+      const overPx = content ? Math.max(0, pageEl.scrollHeight - pageEl.clientHeight, content.scrollHeight - content.clientHeight) : 0;
+      const ids = (pageEl.dataset.artIds || '').split(',').filter(Boolean);
+      const pageArts = ids.map(id => state.articles.find(a => a.id === id)).filter(Boolean);
+      return { overPx, pageEl, content, pageArts };
+    };
+
+    const newPhotos = newPhotoIds.length
+      ? art.photos.filter(p => newPhotoIds.includes(p.id))
+      : [art.photos[art.photos.length - 1]];
+
+    let st = getPageState();
+    let adjusted = false;
+
+    // 1. Op een fotostrook-pagina waar de rechter zijbalk voller is dan de tekstkolom links:
+    //    plaats een 'auto' foto liever direct ONDER de tekst waar volop ruimte is!
+    if (st.content) {
+      const repMain = st.content.querySelector('.sgz-report-main');
+      const stripBody = st.content.querySelector('.sgz-strip-body');
+      if (repMain && stripBody) {
+        const leftH = Array.from(repMain.children).reduce((s, c) => s + c.offsetHeight, 0);
+        const rightH = Array.from(stripBody.children).reduce((s, c) => s + c.offsetHeight + 8, 0);
+        const autoNew = newPhotos.filter(p => !p.position || p.position === 'auto');
+        if (autoNew.length > 0 && (st.overPx > 1 || rightH > leftH + 45)) {
+          const prevSnap = autoNew.map(p => ({ p, pos: p.position }));
+          autoNew.forEach(p => { p.position = 'below'; });
+          const nextSt = getPageState();
+          if (nextSt.overPx <= st.overPx) {
+            st = nextSt;
+            adjusted = true;
+          } else {
+            prevSnap.forEach(({ p, pos }) => { p.position = pos; });
+            st = getPageState();
+          }
+        }
+      }
+    }
+
+    // 2. Loopt de pagina nog iets over? Schaal eerst de nieuwe foto('s) voorzichtig bij (tot min 28mm) zodat hij strak onder de tekst past!
+    for (let step = 0; step < 6 && st.overPx > 1; step++) {
+      const shrinkNew = newPhotos.filter(p => canCropPhoto(p) && ((p.heightMm || 48) > 28 || ['wide', 'square', 'circle'].includes(p.cutout)));
+      if (!shrinkNew.length) break;
+      shrinkNew.forEach(p => {
+        if (['wide', 'square', 'circle'].includes(p.cutout)) p.cutout = 'rounded';
+        p.heightMm = Math.max(28, (p.heightMm || 48) - 4);
+      });
+      adjusted = true;
+      st = getPageState();
+    }
+
+    // 3. Nog steeds overloop omdat eerdere foto's op dezelfde pagina erg hoog stonden? Maak die ook iets compacter (tot min 32mm).
+    for (let step = 0; step < 6 && st.overPx > 1; step++) {
+      const shrinkAll = st.pageArts.flatMap(a => a.photos || []).filter(p => canCropPhoto(p) && (p.heightMm || 48) > 32);
+      if (!shrinkAll.length) break;
+      shrinkAll.forEach(p => { p.heightMm = Math.max(32, (p.heightMm || 48) - 4); });
+      adjusted = true;
+      st = getPageState();
+    }
+
+    return adjusted;
   }
 
   async function handleSlotPhotoUpload(file) {
@@ -2160,6 +2253,9 @@
       const photoIdx = art.photos.length - 1;
       art.updatedAt = new Date().toISOString();
 
+      // Pas de nieuwe foto automatisch strak passend in op deze pagina
+      autoFitArticlePhotosOnLivePreview(art.id, [newPh.id]);
+
       // Verwijder het gebruikte grijze voorstelvak en werk evt. het AI-voorstelvenster bij
       suggestedPhotoSlots = suggestedPhotoSlots.filter(s => s.id !== slot.id);
       const matchedSugg = layoutSuggestions.find(s =>
@@ -2181,11 +2277,7 @@
       renderAiSuggestionsWindow();
       requestAnimationFrame(() => scrollPreviewToArticle(art.id, true));
 
-      if (layoutWarnings.hiddenPhotoIds.has(newPh.id)) {
-        showToast('Foto opgeslagen, maar bleek net iets te groot voor deze plek — maak hem iets lager of voeg een pagina toe (+).');
-      } else {
-        showToast(`Foto geplaatst bij "${art.title}"! Je kunt het bijschrift en de uitsnede links nog aanpassen.`);
-      }
+      showToast(`Foto geplaatst bij "${art.title}"! Je kunt het bijschrift en de uitsnede links nog aanpassen.`);
 
       if (aiGeminiKey) {
         regeneratePhotoCaption(photoIdx, { silent: true, geminiOnly: true, onlyIfUnchanged: true });
@@ -2697,7 +2789,7 @@
 
     const btn = $('btnAutoLayout');
     const prevBtnHtml = btn ? btn.innerHTML : '✨ Slim indelen';
-    const prevSnapshot = JSON.stringify({ articles: state.articles, maxPages: state.maxPages });
+    const prevSnapshot = JSON.stringify({ articles: state.articles });
     const hadNewPages = all.some(a => a.newPage);
 
     aiBusy = true;
@@ -2721,7 +2813,7 @@
       let usedAiPlan = false;
       if (aiGeminiKey) {
         try {
-          const { plan } = await callGeminiSmartLayoutPlan(all, state.maxPages || currentPages.length);
+          const { plan } = await callGeminiSmartLayoutPlan(all, currentPages.length);
           if (Array.isArray(plan.suggestions)) aiPlanSuggestions = plan.suggestions;
           const candAi = buildCandidateFromAiPlan(JSON.parse(JSON.stringify(all)), plan);
           if (candAi) {
@@ -2765,10 +2857,7 @@
       // 3. Definitieve live herrender & nul-overloop garantie
       const finalOverflows = enforceZeroOverflowOnLivePreview();
 
-      const afterPages = buildPagesModel({ ignoreBudget: true }).length;
-      if (afterPages < (state.maxPages || afterPages)) {
-        state.maxPages = afterPages;
-      }
+      const afterPages = buildPagesModel().length;
 
       // 4. Bereken klikbare grijze foto-voorstelvakken (+) op pagina's waar nog mooie lege ruimte is!
       suggestedPhotoSlots = (finalOverflows === 0) ? computeSuggestedPhotoSlots(aiTipsByArtId) : [];
@@ -3027,9 +3116,8 @@
       if (live.overflowPx <= 1 && live.totalPages < beforePages) {
         autoCropPhotosToFillPages();
         const finalOver = enforceZeroOverflowOnLivePreview();
-        if (finalOver === 0 && buildPagesModel({ ignoreBudget: true }).length < beforePages) {
-          compactPageUndoSnap = JSON.stringify({ articles: JSON.parse(prevSnapshot), maxPages: state.maxPages });
-          state.maxPages = buildPagesModel({ ignoreBudget: true }).length;
+        if (finalOver === 0 && buildPagesModel().length < beforePages) {
+          compactPageUndoSnap = JSON.stringify({ articles: JSON.parse(prevSnapshot) });
           if ($('btnAiCompactUndo')) $('btnAiCompactUndo').style.display = 'inline-flex';
           saveState();
           renderPreview();
@@ -3108,153 +3196,18 @@
     }
   }
 
-  function ensureMaxPagesInitialized() {
-    if (!state.maxPages || state.maxPages < 1) {
-      const natural = buildPagesModel({ ignoreBudget: true }).length;
-      state.maxPages = Math.max(1, natural);
-    }
-  }
-
-  function updatePageBudgetUi() {
-    const valEl = $('pageCountVal');
-    if (valEl) valEl.textContent = String(state.maxPages || 1);
-
-    const hasHidden = layoutWarnings.hiddenPhotoIds.size > 0 || layoutWarnings.hiddenArticleIds.size > 0;
-    const anyOver = Array.from(elPreviewStage.querySelectorAll('.sgz-page')).some(el => {
-      const c = el.querySelector('.sgz-page-content');
-      return c && (el.scrollHeight > el.clientHeight + 2 || c.scrollHeight > c.clientHeight + 2);
-    });
-    const alertBtn = $('btnAddPageAlert');
-    if (alertBtn) {
-      alertBtn.style.display = (hasHidden || anyOver) ? 'inline-flex' : 'none';
-    }
-
-    // Werk eventuele waarschuwingsbalk in het geselecteerde artikel bij
-    const banner = $('artOverflowBanner');
-    const art = getSelectedArticle();
-    if (banner) {
-      const msg = art ? layoutWarnings.artMessages.get(art.id) : null;
-      if (msg) {
-        banner.hidden = false;
-        banner.innerHTML = `<span><strong>!</strong> ${escHtml(msg)}</span><button type="button" data-add-page-btn="1">+ Nieuwe pagina</button>`;
-      } else {
-        banner.hidden = true;
-        banner.innerHTML = '';
-      }
-    }
-  }
-
-  function addOnePageBudget() {
-    ensureMaxPagesInitialized();
-    state.maxPages = Math.min(24, state.maxPages + 1);
-    saveState();
-    renderPreview();
-    const sel = getSelectedArticle();
-    if (sel) renderPhotoEditorList(sel);
-    showToast(`Aantal pagina's verhoogd naar ${state.maxPages}.`);
-  }
-
-  function removeOnePageBudget() {
-    ensureMaxPagesInitialized();
-    if (state.maxPages <= 1) {
-      showToast('Minimaal 1 pagina vereist.');
-      return;
-    }
-    state.maxPages = Math.max(1, state.maxPages - 1);
-    saveState();
-    renderPreview();
-    const sel = getSelectedArticle();
-    if (sel) renderPhotoEditorList(sel);
-    showToast(`Maximaal aantal pagina's ingesteld op ${state.maxPages}.`);
-  }
-
   function renderPreview() {
-    ensureMaxPagesInitialized();
-    const prevHiddenKey = [...layoutWarnings.hiddenPhotoIds].sort().join(',');
-
     layoutWarnings.hiddenPhotoIds.clear();
     layoutWarnings.hiddenArticleIds.clear();
     layoutWarnings.artMessages.clear();
     layoutWarnings.extraPhotoPages = [];
 
-    // Handhaaf het gekozen paginabudget: prop geen foto's koste wat kost op een volle pagina!
-    for (let pass = 0; pass < 16; pass++) {
-      const pages = buildPagesModel({ extraPhotoPages: layoutWarnings.extraPhotoPages });
-      elPreviewStage.innerHTML = pages.map((pg, idx) => renderSinglePageHtml(pg, idx + 1, pages.length, pages)).join('');
-      applyZoom();
-
-      const pageEls = Array.from(elPreviewStage.querySelectorAll('.sgz-page'));
-      let changed = false;
-
-      for (let i = 0; i < pageEls.length; i++) {
-        const el = pageEls[i];
-        const content = el.querySelector('.sgz-page-content');
-        if (!content) continue;
-        const isOver = el.scrollHeight > el.clientHeight + 2 || content.scrollHeight > content.clientHeight + 2;
-        if (!isOver) continue;
-
-        const artIds = (el.dataset.artIds || '').split(',').filter(Boolean);
-        const pageArts = artIds.map(id => state.articles.find(a => a.id === id)).filter(Boolean);
-        if (!pageArts.length) continue;
-
-        // Zoek de laatst toegevoegde zichtbare foto op deze overlopende pagina
-        let targetArt = null;
-        let targetPhoto = null;
-        for (let aIdx = pageArts.length - 1; aIdx >= 0 && !targetPhoto; aIdx--) {
-          const vis = visiblePhotosOf(pageArts[aIdx]);
-          if (vis.length > 0) {
-            targetArt = pageArts[aIdx];
-            targetPhoto = vis[vis.length - 1];
-          }
-        }
-
-        if (targetPhoto && targetArt) {
-          layoutWarnings.hiddenPhotoIds.add(targetPhoto.id);
-          // Als de redacteur extra paginaruimte heeft (huidige pagina's < maxPages):
-          // verplaats de overgebleven foto netjes naar een fotovervolg-pagina!
-          if (pages.length < state.maxPages) {
-            let cont = layoutWarnings.extraPhotoPages.find(ep => ep.artId === targetArt.id);
-            if (!cont) {
-              cont = { artId: targetArt.id, artTitle: targetArt.title, kicker: targetArt.kicker || targetArt.category || 'FOTOVERVOLG', photos: [] };
-              layoutWarnings.extraPhotoPages.push(cont);
-            }
-            cont.photos.unshift(targetPhoto);
-          }
-          changed = true;
-          break;
-        }
-      }
-
-      if (!changed) break;
-    }
-
-    // Bouw duidelijke meldingen op voor foto's die écht niet op het huidige aantal pagina's passen
-    const placedInCont = new Set(layoutWarnings.extraPhotoPages.flatMap(ep => ep.photos.map(p => p.id)));
-    for (const art of (state.articles || [])) {
-      const unplaced = (art.photos || []).filter(p => layoutWarnings.hiddenPhotoIds.has(p.id) && !placedInCont.has(p.id));
-      if (unplaced.length > 0 && !layoutWarnings.artMessages.has(art.id)) {
-        const msg = unplaced.length === 1
-          ? 'Foto kan niet geplaatst worden op huidige aantal pagina\'s'
-          : `${unplaced.length} foto's kunnen niet geplaatst worden op huidige aantal pagina's`;
-        layoutWarnings.artMessages.set(art.id, msg);
-      }
-    }
-    // Haal foto's die wél op een vervolgpagina staan weer uit hiddenPhotoIds voor de fotokaart-badge
-    for (const pid of placedInCont) {
-      layoutWarnings.hiddenPhotoIds.delete(pid);
-    }
+    const pages = buildPagesModel();
+    elPreviewStage.innerHTML = pages.map((pg, idx) => renderSinglePageHtml(pg, idx + 1, pages.length, pages)).join('');
+    applyZoom();
 
     renderArticleList();
-    updatePageBudgetUi();
     injectPhotoSuggestionSlotsIntoPreview();
-
-    // Werk fotokaart-badges alleen bij als er iets aan de verborgen-status is veranderd (behoudt cursor bij typen!)
-    const nextHiddenKey = [...layoutWarnings.hiddenPhotoIds].sort().join(',');
-    if (nextHiddenKey !== prevHiddenKey) {
-      const sel = getSelectedArticle();
-      if (sel) renderPhotoEditorList(sel);
-    }
-
     requestAnimationFrame(measurePageFills);
   }
 
@@ -3781,7 +3734,6 @@ ${cssText}
     const undoBtn = $('btnAiUndo');
     if (undoBtn) undoBtn.style.display = aiUndoMap[art.id] ? 'inline-flex' : 'none';
     updateAiStatusLine();
-    updatePageBudgetUi();
 
     renderPhotoEditorList(art);
   }
@@ -4002,16 +3954,13 @@ ${cssText}
       }
     }
     art.updatedAt = new Date().toISOString();
+    const addedIds = addedIndices.map(i => art.photos[i]?.id).filter(Boolean);
+    autoFitArticlePhotosOnLivePreview(art.id, addedIds);
     saveState();
     renderArticleList();
     renderPhotoEditorList(art);
     renderPreview();
-    const unplacedNow = addedIndices.filter(i => art.photos[i] && layoutWarnings.hiddenPhotoIds.has(art.photos[i].id)).length;
-    if (unplacedNow > 0) {
-      showToast('Foto opgeslagen, maar past niet op huidige aantal pagina\'s — maak een nieuwe pagina aan (+)!');
-    } else {
-      showToast(`${addedIndices.length} foto('s) toegevoegd met voorstel-bijschrift (vrij aanpasbaar)!`);
-    }
+    showToast(`${addedIndices.length} foto('s) toegevoegd en netjes passend geplaatst!`);
 
     // Als een Gemini API-sleutel actief is, verfijn het bijschrift automatisch door Gemini echt naar de foto te laten kijken!
     if (aiGeminiKey && addedIndices.length > 0) {
@@ -4922,13 +4871,12 @@ ${cssText}
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const tpl = await r.json();
       const keepClub = state.club || JSON.parse(JSON.stringify(DEFAULT_CLUBINFO));
-      state = Object.assign(createDefaultState(), tpl, { club: keepClub, maxPages: null });
+      state = Object.assign(createDefaultState(), tpl, { club: keepClub });
       selectedArticleId = state.articles[0]?.id || null;
       aiUndoMap = {};
       suggestedPhotoSlots = [];
       layoutSuggestions = [];
       closeAiSuggestionsWindow();
-      ensureMaxPagesInitialized();
       saveState();
       syncUiFromState();
       recomputeAgenda();
@@ -4963,7 +4911,6 @@ ${cssText}
     state.issueLabel = `${monthsNl[now.getMonth()]} ${now.getFullYear()}`;
     state.editorial = { enabled: true, title: 'Van de redactie', body: '' };
     state.articles = [];
-    state.maxPages = 1;
     selectedArticleId = null;
     aiUndoMap = {};
     suggestedPhotoSlots = [];
@@ -5093,12 +5040,6 @@ ${cssText}
     $('btnAutoLayout').addEventListener('click', optimizeLayoutToFitPages);
     $('btnAiCompactPage').addEventListener('click', compactOnePageWithAi);
     $('btnAiCompactUndo').addEventListener('click', undoCompactPage);
-    $('btnPagesMinus').addEventListener('click', removeOnePageBudget);
-    $('btnPagesPlus').addEventListener('click', addOnePageBudget);
-    $('btnAddPageAlert').addEventListener('click', addOnePageBudget);
-    $('artOverflowBanner').addEventListener('click', (e) => {
-      if (e.target.closest('[data-add-page-btn]')) addOnePageBudget();
-    });
     $('inputImportDocx').addEventListener('change', async (e) => {
       await handleImportDocxFiles(e.target.files);
       e.target.value = '';
