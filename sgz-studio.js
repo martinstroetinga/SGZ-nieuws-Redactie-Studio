@@ -1019,14 +1019,11 @@
     let frontBottomArt = manualFrontBottom[0] || null;
     if (frontBottomArt) assigned.add(frontBottomArt.id);
 
-    // 2. Automatisch het beste hoofdartikel voor pagina 1 kiezen (indien niet handmatig gezet)
+    // 2. Automatisch het eerste geschikte artikel voor pagina 1 kiezen (indien niet handmatig gezet)
     const isAuto = (a) => !a.placement || a.placement === 'auto';
     if (frontMain.length === 0) {
       const autoPool = all.filter(a => isAuto(a) && !assigned.has(a.id));
-      const worthyPool = autoPool.filter(a => a.frontpageWorthy);
-      let lead = worthyPool.find(a => (a.photos?.length || 0) <= 2)
-        || worthyPool[0]
-        || autoPool.find(a => (a.photos?.length || 0) <= 2)
+      let lead = autoPool.find(a => (a.photos?.length || 0) <= 2)
         || autoPool[0]
         || null;
       if (lead) {
@@ -1528,11 +1525,8 @@
       delete a.noFrontBottom;
     });
 
-    // 1. Hoofdartikel Pagina 1 (respecteer ★ Voorpagina-waardig)
-    const worthy = allClones.filter(a => a.frontpageWorthy);
-    const lead = worthy.find(a => (a.photos?.length || 0) <= 2)
-      || worthy[0]
-      || allClones.find(a => (a.photos?.length || 0) <= 2)
+    // 1. Hoofdartikel Pagina 1 (bovenste geschikte artikel)
+    const lead = allClones.find(a => (a.photos?.length || 0) <= 2)
       || allClones[0];
 
     const pool = allClones.filter(a => a.id !== lead.id);
@@ -1540,10 +1534,7 @@
     // 2. Onderbalk Pagina 1 (alleen als het echt zonder overloop past!)
     let bottomArt = null;
     const dummyPagesForFront = [{ type: 'frontpage', main: [lead], bottom: null }, { type: 'inner', tocTitle: 'Verenigingsnieuws' }];
-    const bottomCandidates = [
-      ...pool.filter(a => a.frontpageWorthy),
-      ...pool.filter(a => !a.frontpageWorthy)
-    ];
+    const bottomCandidates = [...pool];
 
     let bestBottomScore = -1;
     for (const cand of bottomCandidates) {
@@ -3848,7 +3839,6 @@ ${cssText}
           </div>
           <div class="art-list-sub">
             ${art.category ? categoryPillHtml(art.category) : ''}
-            ${isFp ? '<span class="fp-badge">★ Voorpagina</span>' : ''}
             <span class="auto-layout-pill">${escHtml(autoLabel)}</span>
             ${art.photos?.length ? `<span>• ${art.photos.length} foto${art.photos.length === 1 ? '' : '\'s'}</span>` : ''}
             ${art.author ? `<span>• ${escHtml(art.author)}</span>` : ''}
@@ -3877,7 +3867,6 @@ ${cssText}
     $('artCategory').value = art.category ?? 'Clubnieuws';
     $('artKicker').value = art.kicker || '';
     $('artAuthor').value = art.author || '';
-    $('artFrontpageWorthy').checked = !!(art.frontpageWorthy || art.placement === 'front_main');
     $('artPlacement').value = art.placement || 'auto';
     $('artSectionTitle').value = art.sectionTitle || '';
     $('artNewPage').checked = !!art.newPage;
@@ -5545,23 +5534,8 @@ ${cssText}
     bindArtField('artCategory', 'category', 'change');
     bindArtField('artKicker', 'kicker');
     bindArtField('artAuthor', 'author');
-    bindArtField('artFrontpageWorthy', 'frontpageWorthy', 'change', (art) => {
-      clearAutoPageGroups();
-      // Als iemand 'Voorpagina-waardig' aanklikt, laat automatische plaatsing direct het werk doen
-      if (art.frontpageWorthy && art.placement && art.placement !== 'auto' && art.placement !== 'front_main') {
-        art.placement = 'auto';
-        $('artPlacement').value = 'auto';
-      } else if (!art.frontpageWorthy && art.placement === 'front_main') {
-        art.placement = 'auto';
-        $('artPlacement').value = 'auto';
-      }
-    });
     bindArtField('artPlacement', 'placement', 'change', (art) => {
       clearAutoPageGroups();
-      if (art.placement === 'front_main') {
-        art.frontpageWorthy = true;
-        $('artFrontpageWorthy').checked = true;
-      }
       $('innerPageOptions').style.display = !['front_main', 'front_bottom'].includes(art.placement) ? 'grid' : 'none';
     });
     bindArtField('artSectionTitle', 'sectionTitle');
