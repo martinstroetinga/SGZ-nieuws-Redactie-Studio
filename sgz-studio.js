@@ -826,7 +826,7 @@
     return `
       <figure class="${cls}" data-preview-photo-id="${escHtml(ph.id)}" title="Klik op de foto om het onderschrift aan te passen">
         <div class="sgz-photo-frame" style="height:${h}mm; ${padStyle}">
-          <img src="${ph.dataUrl}" alt="${escHtml(ph.caption || 'Foto')}" style="object-fit:${fit}; object-position:center ${bias}%;" />
+          <img src="${ph.dataUrl}" alt="${escHtml(ph.caption || 'Foto')}" draggable="false" style="object-fit:${fit}; object-position:center ${bias}%;" />
         </div>
         ${cap}
       </figure>
@@ -909,7 +909,7 @@
     }
 
     return `
-      <article class="sgz-article-block" data-preview-art-id="${escHtml(art.id)}">
+      <article class="sgz-article-block" data-preview-art-id="${escHtml(art.id)}" draggable="true">
         ${kickerLine}
         <h2 class="sgz-art-title">${escHtml(art.title || 'Zonder titel')}</h2>
         ${topHtml}
@@ -1011,51 +1011,64 @@
     const all = state.articles || [];
     const assigned = new Set();
 
-    // 1. Eerst handmatige Expert-plaatsingen voor pagina 1 respecteren
-    const frontMain = all.filter(a => a.placement === 'front_main');
-    frontMain.forEach(a => assigned.add(a.id));
-
-    const manualFrontBottom = all.filter(a => a.placement === 'front_bottom');
-    let frontBottomArt = manualFrontBottom[0] || null;
-    if (frontBottomArt) assigned.add(frontBottomArt.id);
-
-    // 2. Automatisch het eerste geschikte artikel voor pagina 1 kiezen (indien niet handmatig gezet)
     const isAuto = (a) => !a.placement || a.placement === 'auto';
-    if (frontMain.length === 0) {
-      const autoPool = all.filter(a => isAuto(a) && !assigned.has(a.id));
-      let lead = autoPool.find(a => (a.photos?.length || 0) <= 2)
-        || autoPool[0]
-        || null;
-      if (lead) {
-        frontMain.push(lead);
-        assigned.add(lead.id);
+    let frontMain = [];
+    let frontBottomArt = null;
+
+    if (state.frontPageLocked) {
+      // Pagina 1 staat op slot: houd exact dezelfde vergrendelde artikelen op pagina 1!
+      frontMain = all.filter(a => a.lockedFrontRole === 'main');
+      frontMain.forEach(a => assigned.add(a.id));
+      frontBottomArt = all.find(a => a.lockedFrontRole === 'bottom' && !assigned.has(a.id)) || null;
+      if (frontBottomArt) assigned.add(frontBottomArt.id);
+      if (frontMain.length === 0) {
+        const fallback = all.find(a => !a.lockedPageId && !assigned.has(a.id)) || all[0] || null;
+        if (fallback) { frontMain.push(fallback); assigned.add(fallback.id); }
       }
-    }
+    } else {
+      // 1. Eerst handmatige Expert-plaatsingen voor pagina 1 respecteren
+      frontMain = all.filter(a => a.placement === 'front_main' && !a.lockedPageId);
+      frontMain.forEach(a => assigned.add(a.id));
 
-    // 3. Automatisch een compact tweede artikel kiezen voor de onderbalk van pagina 1 (als daar mooi ruimte voor is)
-    if (!frontBottomArt) {
-      const leadChars = frontMain.reduce((s, a) => s + analyzeArticle(a).chars, 0);
-      const leadPhotos = frontMain.reduce((s, a) => s + analyzeArticle(a).photos, 0);
-      const leadHasBox = frontMain.some(a => a.sideBox && a.sideBox.enabled);
-      const roomOnFront = leadChars < 1050 && leadPhotos <= 1 && !leadHasBox;
+      const manualFrontBottom = all.filter(a => a.placement === 'front_bottom' && !a.lockedPageId && !assigned.has(a.id));
+      frontBottomArt = manualFrontBottom[0] || null;
+      if (frontBottomArt) assigned.add(frontBottomArt.id);
 
-      if (roomOnFront) {
-        const autoRest = all.filter(a => isAuto(a) && !assigned.has(a.id) && !a.newPage && !a.noFrontBottom);
-        const fitsBottom = (a) => {
-          const st = analyzeArticle(a);
-          return st.chars <= 700 && st.photos <= 1 && !st.hasSideBox;
-        };
-        const chosenBottom = autoRest.find(a => a.frontpageWorthy && fitsBottom(a))
-          || autoRest.find(a => fitsBottom(a))
+      // 2. Automatisch het eerste geschikte artikel voor pagina 1 kiezen (indien niet handmatig gezet)
+      if (frontMain.length === 0) {
+        const autoPool = all.filter(a => isAuto(a) && !a.lockedPageId && !assigned.has(a.id));
+        let lead = autoPool.find(a => (a.photos?.length || 0) <= 2)
+          || autoPool[0]
           || null;
-        if (chosenBottom) {
-          frontBottomArt = chosenBottom;
-          assigned.add(chosenBottom.id);
+        if (lead) {
+          frontMain.push(lead);
+          assigned.add(lead.id);
+        }
+      }
+
+      // 3. Automatisch een compact tweede artikel kiezen voor de onderbalk van pagina 1 (als daar mooi ruimte voor is)
+      if (!frontBottomArt) {
+        const leadChars = frontMain.reduce((s, a) => s + analyzeArticle(a).chars, 0);
+        const leadPhotos = frontMain.reduce((s, a) => s + analyzeArticle(a).photos, 0);
+        const leadHasBox = frontMain.some(a => a.sideBox && a.sideBox.enabled);
+        const roomOnFront = leadChars < 1050 && leadPhotos <= 1 && !leadHasBox;
+
+        if (roomOnFront) {
+          const autoRest = all.filter(a => isAuto(a) && !a.lockedPageId && !assigned.has(a.id) && !a.newPage && !a.noFrontBottom);
+          const fitsBottom = (a) => {
+            const st = analyzeArticle(a);
+            return st.chars <= 700 && st.photos <= 1 && !st.hasSideBox;
+          };
+          const chosenBottom = autoRest.find(a => fitsBottom(a)) || null;
+          if (chosenBottom) {
+            frontBottomArt = chosenBottom;
+            assigned.add(chosenBottom.id);
+          }
         }
       }
     }
 
-    const pages = [{ type: 'frontpage', main: frontMain, bottom: frontBottomArt }];
+    const pages = [{ type: 'frontpage', main: frontMain, bottom: frontBottomArt, isLocked: !!state.frontPageLocked }];
     frontMain.forEach(a => {
       autoLayoutInfo[a.id] = { pageNum: 1, effLayout: 'front_main', roleLabel: 'P1 • Voorpagina', isAuto: isAuto(a) };
     });
@@ -1063,22 +1076,27 @@
       autoLayoutInfo[frontBottomArt.id] = { pageNum: 1, effLayout: 'front_bottom', roleLabel: 'P1 • Onderbalk', isAuto: isAuto(frontBottomArt) };
     }
 
-    // 4. Alle overige artikelen slim combineren op binnenpagina's (ook foto- + tekstberichten samen op één A4!)
+    // 4. Alle overige artikelen slim combineren op binnenpagina's (respecteer vergrendelde pagina's & handmatige groepen!)
     const remaining = all.filter(a => !assigned.has(a.id));
 
     let current = null;
     for (const art of remaining) {
       const artIsAuto = isAuto(art);
-      const artSoloLayout = artIsAuto
-        ? pickAutoInnerLayout(art)
-        : (art.placement === 'front_bottom' ? pickAutoInnerLayout(art) : art.placement);
+      const artSoloLayout = art.lockedLayout
+        || (artIsAuto ? pickAutoInnerLayout(art) : (art.placement === 'front_bottom' ? pickAutoInnerLayout(art) : art.placement));
 
       const canStackOnCurrent = (() => {
-        if (!current || art.newPage) return false;
-        // Als 'Slim indelen' deze artikelen expliciet in dezelfde gecontroleerde paginagroep zette: altijd samen houden!
+        if (!current) return false;
+        // Vergrendelde binnenpagina's blijven altijd exact bij elkaar en mengen nooit met onvergrendelde artikelen!
+        if (art.lockedPageId || current.lockedPageId) {
+          return !!(art.lockedPageId && art.lockedPageId === current.lockedPageId);
+        }
+        if (art.newPage) return false;
+        // Als 'Slim indelen' of handmatig slepen deze artikelen expliciet in dezelfde paginagroep zette: altijd samen houden!
         if (art.autoPageGroup && current.autoPageGroup) {
           return art.autoPageGroup === current.autoPageGroup;
         }
+        if (art.autoPageGroup || current.autoPageGroup) return false;
         if (artSoloLayout === 'page_photogrid' || current.layout === 'page_photogrid') return false;
         // Respecteer een handmatige Expert-plaatsing als die botst met de huidige pagina
         if (!artIsAuto && art.placement !== current.layout) return false;
@@ -1094,6 +1112,8 @@
           type: 'inner',
           layout: artSoloLayout,
           autoPageGroup: art.autoPageGroup || null,
+          lockedPageId: art.lockedPageId || null,
+          isLocked: !!art.lockedPageId,
           sectionTitle: hdr.sectionTitle,
           kicker: hdr.kicker,
           tocTitle: hdr.tocTitle,
@@ -1102,7 +1122,7 @@
         pages.push(current);
       } else {
         current.articles.push(art);
-        current.layout = calcInnerPageLayout(current.articles);
+        current.layout = current.isLocked && art.lockedLayout ? art.lockedLayout : calcInnerPageLayout(current.articles);
         const hdr = makeInnerPageTitle(current.articles);
         current.sectionTitle = hdr.sectionTitle;
         current.kicker = hdr.kicker;
@@ -1244,10 +1264,23 @@
     `;
   }
 
+  function buildPageControlsHtml(pg, pageNum) {
+    const locked = !!pg.isLocked;
+    return `
+      <div class="sgz-page-controls">
+        <span class="sgz-page-over-pill" title="De inhoud past net niet op deze A4 — kort de tekst iets in of sleep een artikel naar een andere pagina">⚠️ Past niet</span>
+        <button class="sgz-lock-btn${locked ? ' is-locked' : ''}" type="button" data-toggle-lock-page="${pageNum - 1}" title="${locked ? 'Pagina staat op slot — Slim indelen laat deze pagina met rust (klik om slotje te openen)' : 'Zet pagina op slot zodat Slim indelen deze pagina met rust laat'}">${locked ? '🔒 Op slot' : '🔓 Slot'}</button>
+      </div>
+    `;
+  }
+
   function renderSinglePageHtml(pg, pageNum, total, pages) {
     const edPad = String(state.editionNumber || 1).padStart(2, '0');
     const issueLbl = (state.issueLabel || `Jaargang ${state.year}`).toUpperCase();
     const colHtml = pg.includeColophon ? buildColophonHtml() : '';
+    const lockedCls = pg.isLocked ? ' is-locked' : '';
+    const lockedAttr = pg.isLocked ? '1' : '0';
+    const controlsHtml = buildPageControlsHtml(pg, pageNum);
 
     if (pg.type === 'frontpage') {
       const edBox = (state.editorial && state.editorial.enabled) ? `
@@ -1268,7 +1301,7 @@
           : '';
         if (bPhotos.length > 0 && (!bPhotos[0].position || bPhotos[0].position === 'auto' || bPhotos[0].position === 'sidebar')) {
           bottomHtml = `
-            <div class="sgz-bottom-band split-article" data-preview-art-id="${escHtml(b.id)}">
+            <div class="sgz-bottom-band split-article" data-preview-art-id="${escHtml(b.id)}" draggable="true">
               <div>
                 ${bKicker}
                 <h2 class="sgz-art-title">${escHtml(b.title)}</h2>
@@ -1281,7 +1314,7 @@
           bottomHtml = `<div class="sgz-bottom-band">${renderArticleBlock(b, { defaultPhotoMm: 46 })}</div>`;
         } else {
           bottomHtml = `
-            <div class="sgz-bottom-band" data-preview-art-id="${escHtml(b.id)}">
+            <div class="sgz-bottom-band" data-preview-art-id="${escHtml(b.id)}" draggable="true">
               ${bKicker}
               <h2 class="sgz-art-title">${escHtml(b.title)}</h2>
               <div class="sgz-two-col-text sgz-art-text">${renderRichBody(b.body)}</div>
@@ -1296,7 +1329,8 @@
       ];
 
       return `
-        <section class="sgz-page" data-page="${pageNum}" data-art-ids="${escHtml(frontArtIds.join(','))}">
+        <section class="sgz-page${lockedCls}" data-page="${pageNum}" data-page-idx="${pageNum - 1}" data-locked="${lockedAttr}" data-art-ids="${escHtml(frontArtIds.join(','))}">
+          ${controlsHtml}
           ${buildMastheadHtml()}
           <div class="sgz-page-content">
             <div class="sgz-front-grid">
@@ -1424,7 +1458,8 @@
     const innerArtIds = pg.articles.map(a => a.id);
 
     return `
-      <section class="sgz-page" data-page="${pageNum}" data-art-ids="${escHtml(innerArtIds.join(','))}">
+      <section class="sgz-page${lockedCls}" data-page="${pageNum}" data-page-idx="${pageNum - 1}" data-locked="${lockedAttr}" data-art-ids="${escHtml(innerArtIds.join(','))}">
+        ${controlsHtml}
         ${runHdr}
         <div class="sgz-page-content">
           ${innerBody}
@@ -1507,8 +1542,205 @@
 
   function clearAutoPageGroups() {
     (state.articles || []).forEach(a => {
+      if (a.lockedPageId || a.lockedFrontRole) return; // Vergrendelde pagina's altijd met rust laten!
       delete a.autoPageGroup;
       delete a.noFrontBottom;
+    });
+  }
+
+  function togglePageLock(pageIdx) {
+    const pages = buildPagesModel();
+    const pg = pages[pageIdx];
+    if (!pg) return;
+
+    if (pageIdx === 0 || pg.type === 'frontpage') {
+      const nextLocked = !state.frontPageLocked;
+      state.frontPageLocked = nextLocked;
+      (state.articles || []).forEach(a => { delete a.lockedFrontRole; });
+      if (nextLocked) {
+        (pg.main || []).forEach(a => {
+          const ref = state.articles.find(x => x.id === a.id);
+          if (ref) ref.lockedFrontRole = 'main';
+        });
+        if (pg.bottom) {
+          const refB = state.articles.find(x => x.id === pg.bottom.id);
+          if (refB) refB.lockedFrontRole = 'bottom';
+        }
+      }
+      saveState({ immediate: true });
+      renderArticleList();
+      renderPreview();
+      showToast(nextLocked
+        ? 'Pagina 1 staat nu op slot 🔒 — Slim indelen laat deze pagina met rust!'
+        : 'Slot van pagina 1 gehaald 🔓.');
+      return;
+    }
+
+    const artsOnPage = (pg.articles || []).map(a => state.articles.find(x => x.id === a.id)).filter(Boolean);
+    if (!artsOnPage.length) return;
+
+    if (pg.isLocked) {
+      artsOnPage.forEach(a => {
+        delete a.lockedPageId;
+        delete a.lockedPageOrder;
+        delete a.lockedLayout;
+      });
+      saveState({ immediate: true });
+      renderArticleList();
+      renderPreview();
+      showToast(`Slot van pagina ${pageIdx + 1} gehaald 🔓.`);
+    } else {
+      const lockId = makeId('lock');
+      artsOnPage.forEach(a => {
+        a.lockedPageId = lockId;
+        a.autoPageGroup = lockId;
+        a.lockedPageOrder = pageIdx;
+        a.lockedLayout = pg.layout;
+        a.newPage = false;
+      });
+      saveState({ immediate: true });
+      renderArticleList();
+      renderPreview();
+      showToast(`Pagina ${pageIdx + 1} staat nu op slot 🔒 — Slim indelen laat deze pagina met rust!`);
+    }
+  }
+
+  function moveArticleToPage(artId, targetPageIdx) {
+    const dragArt = (state.articles || []).find(a => a.id === artId);
+    if (!dragArt) return;
+
+    const pages = buildPagesModel();
+    const srcIdx = pages.findIndex(pg => {
+      const ids = pg.type === 'frontpage'
+        ? [...(pg.main || []).map(a => a.id), ...(pg.bottom ? [pg.bottom.id] : [])]
+        : (pg.articles || []).map(a => a.id);
+      return ids.includes(artId);
+    });
+
+    if (srcIdx >= 0 && pages[srcIdx]?.isLocked) {
+      showToast(`Dit artikel staat op een vergrendelde pagina (pagina ${srcIdx + 1} 🔒). Open eerst het slotje om het te verplaatsen.`);
+      return;
+    }
+    if (targetPageIdx !== 'new' && pages[targetPageIdx]?.isLocked) {
+      showToast(`Pagina ${targetPageIdx + 1} staat op slot 🔒 — klik eerst op het slotje om daar een artikel te plaatsen.`);
+      return;
+    }
+    if (srcIdx === targetPageIdx) return;
+
+    // 1. Zet eerst alle bestaande pagina's vast in stabiele groepen zodat andere pagina's niet verschuiven
+    const stamp = Date.now().toString(36);
+    const pageGroups = [];
+    pages.forEach((pg, idx) => {
+      if (idx === 0) {
+        (pg.main || []).forEach(a => {
+          const ref = state.articles.find(x => x.id === a.id);
+          if (ref && ref.id !== artId) {
+            ref.placement = 'front_main';
+            delete ref.autoPageGroup;
+          }
+        });
+        if (pg.bottom && pg.bottom.id !== artId) {
+          const refB = state.articles.find(x => x.id === pg.bottom.id);
+          if (refB) {
+            refB.placement = 'front_bottom';
+            delete refB.autoPageGroup;
+          }
+        }
+        pageGroups.push({ idx: 0, gid: null, artIds: [] });
+      } else {
+        const gid = pg.lockedPageId || pg.autoPageGroup || `man_${stamp}_${idx}`;
+        const ids = [];
+        (pg.articles || []).forEach(a => {
+          const ref = state.articles.find(x => x.id === a.id);
+          if (ref && ref.id !== artId) {
+            if (!ref.lockedPageId) {
+              ref.placement = 'auto';
+              ref.newPage = false;
+              ref.noFrontBottom = true;
+              ref.autoPageGroup = gid;
+            }
+            ids.push(ref.id);
+          }
+        });
+        pageGroups.push({ idx, gid, artIds: ids });
+      }
+    });
+
+    // 2. Verplaats dragArt naar de gekozen doelpagina
+    state.articles = state.articles.filter(a => a.id !== artId);
+    delete dragArt.lockedFrontRole;
+    delete dragArt.lockedPageId;
+    delete dragArt.lockedPageOrder;
+    delete dragArt.lockedLayout;
+
+    let targetLabel = '';
+    if (targetPageIdx === 'new') {
+      dragArt.placement = 'auto';
+      dragArt.newPage = false;
+      dragArt.noFrontBottom = true;
+      dragArt.autoPageGroup = `man_${stamp}_new`;
+      state.articles.push(dragArt);
+      targetLabel = 'een nieuwe pagina';
+    } else if (targetPageIdx === 0) {
+      const hasMain = state.articles.some(a => a.placement === 'front_main' || a.lockedFrontRole === 'main');
+      const existingBottom = state.articles.find(a => a.placement === 'front_bottom');
+      if (!hasMain) {
+        dragArt.placement = 'front_main';
+        delete dragArt.autoPageGroup;
+        delete dragArt.noFrontBottom;
+        state.articles.unshift(dragArt);
+      } else {
+        // Als pagina 1 al een onderbalk-artikel had, schuif dat netjes door naar een eigen binnenpagina
+        if (existingBottom) {
+          existingBottom.placement = 'auto';
+          existingBottom.noFrontBottom = true;
+          existingBottom.autoPageGroup = `man_${stamp}_fromp1`;
+        }
+        dragArt.placement = 'front_bottom';
+        delete dragArt.autoPageGroup;
+        delete dragArt.noFrontBottom;
+        const firstNonFrontIdx = state.articles.findIndex(a => a.placement !== 'front_main' && a.lockedFrontRole !== 'main');
+        if (firstNonFrontIdx >= 0) state.articles.splice(firstNonFrontIdx, 0, dragArt);
+        else state.articles.push(dragArt);
+      }
+      targetLabel = 'pagina 1';
+    } else {
+      const targetInfo = pageGroups[targetPageIdx];
+      const targetGid = targetInfo?.gid || `man_${stamp}_${targetPageIdx}`;
+      dragArt.placement = 'auto';
+      dragArt.newPage = false;
+      dragArt.noFrontBottom = true;
+      dragArt.autoPageGroup = targetGid;
+
+      // Plaats direct na het laatste artikel van die doelpagina in state.articles
+      let insertAt = state.articles.length;
+      if (targetInfo && targetInfo.artIds.length > 0) {
+        const lastTargetId = targetInfo.artIds[targetInfo.artIds.length - 1];
+        const pos = state.articles.findIndex(a => a.id === lastTargetId);
+        if (pos >= 0) insertAt = pos + 1;
+      }
+      state.articles.splice(insertAt, 0, dragArt);
+      targetLabel = `pagina ${targetPageIdx + 1}`;
+    }
+
+    suggestedPhotoSlots = [];
+    selectedArticleId = artId;
+    saveState({ immediate: true });
+    renderArticleList();
+    renderSelectedArticleForm();
+    renderPreview();
+
+    requestAnimationFrame(() => {
+      measurePageFills();
+      scrollPreviewToArticle(artId, true);
+      const destPage = Array.from(elPreviewStage.querySelectorAll('.sgz-page'))
+        .find(el => (el.dataset.artIds || '').split(',').includes(artId));
+      const destNum = destPage ? destPage.dataset.page : '';
+      if (destPage && destPage.classList.contains('is-overflowing')) {
+        showToast(`Verplaatst naar ${destNum ? `pagina ${destNum}` : targetLabel} — past net niet (rood kader): kort tekst/foto iets in of klik ↶ Ongedaan maken.`);
+      } else {
+        showToast(`"${dragArt.title || 'Artikel'}" verplaatst naar ${destNum ? `pagina ${destNum}` : targetLabel}!`);
+      }
     });
   }
 
@@ -1743,6 +1975,7 @@
 
       for (let i = 0; i < pageEls.length; i++) {
         const el = pageEls[i];
+        if (el.dataset.locked === '1') continue; // Vergrendelde pagina nooit aanpassen!
         const content = el.querySelector('.sgz-page-content');
         if (!content) continue;
         const isOver = el.scrollHeight > el.clientHeight + 1 || content.scrollHeight > content.clientHeight + 1;
@@ -1843,7 +2076,7 @@
         elPreviewStage.innerHTML = buildAllPagesHtml();
         applyZoom();
         const el = elPreviewStage.querySelectorAll('.sgz-page')[pIdx];
-        if (!el) break;
+        if (!el || el.dataset.locked === '1') break; // Vergrendelde pagina met rust laten!
         const content = el.querySelector('.sgz-page-content');
         const footer = el.querySelector('.sgz-page-footer');
         if (!content || !footer) break;
@@ -2032,6 +2265,7 @@
     const pageEls = Array.from(elPreviewStage.querySelectorAll('.sgz-page'));
 
     pageEls.forEach((el, pIdx) => {
+      if (el.dataset.locked === '1') return; // Geen voorstelvakken op vergrendelde pagina's
       const content = el.querySelector('.sgz-page-content');
       const footer = el.querySelector('.sgz-page-footer');
       if (!content || !footer) return;
@@ -2506,6 +2740,7 @@
     const shortenCands = [];
 
     pageEls.forEach((el, pIdx) => {
+      if (el.dataset.locked === '1') return; // Vergrendelde pagina's overslaan in voorstellen
       const pageNum = pIdx + 1;
       const content = el.querySelector('.sgz-page-content');
       const footer = el.querySelector('.sgz-page-footer');
@@ -2931,6 +3166,153 @@
     }
   }
 
+  function packInnerBinsFromClones(innerClones, strategy) {
+    let orderedInner = [...innerClones];
+    if (strategy === 'grouped') {
+      const origIdx = new Map(innerClones.map((a, i) => [a.id, i]));
+      orderedInner.sort((a, b) => {
+        const pa = (a.photos || []).filter(p => !isInlinePhoto(p)).length;
+        const pb = (b.photos || []).filter(p => !isInlinePhoto(p)).length;
+        const bigA = (pa >= 3 || analyzeArticle(a).chars >= 1100) ? 2 : (pa >= 1 ? 1 : 0);
+        const bigB = (pb >= 3 || analyzeArticle(b).chars >= 1100) ? 2 : (pb >= 1 ? 1 : 0);
+        if (bigA !== bigB) return bigB - bigA;
+        return origIdx.get(a.id) - origIdx.get(b.id);
+      });
+    }
+
+    const innerBins = [];
+    for (const art of orderedInner) {
+      art.placement = 'auto';
+      art.newPage = false;
+      art.noFrontBottom = true;
+      delete art.autoPageGroup;
+      const artSoloLayout = pickAutoInnerLayout(art);
+      const artStripPhotos = (art.photos || []).filter(p => !isInlinePhoto(p)).length;
+      let bestBinIdx = -1;
+      let bestBinScore = -Infinity;
+      let bestNudgedHeights = null;
+
+      if (artSoloLayout !== 'page_photogrid') {
+        const startIdx = (strategy === 'order') ? Math.max(0, innerBins.length - 1) : 0;
+        for (let bIdx = startIdx; bIdx < innerBins.length; bIdx++) {
+          const bin = innerBins[bIdx];
+          if (bin.layout === 'page_photogrid') continue;
+          const candArts = bin.articles.concat([art]);
+          const totalStripPhotos = candArts.reduce((s, x) => s + (x.photos || []).filter(p => !isInlinePhoto(p)).length, 0);
+          if (totalStripPhotos > 4) continue;
+          const existingStripPhotos = bin.articles.reduce((s, x) => s + (x.photos || []).filter(p => !isInlinePhoto(p)).length, 0);
+          if (existingStripPhotos >= 4) continue;
+
+          const candLayout = calcInnerPageLayout(candArts);
+          const hdr = makeInnerPageTitle(candArts);
+          const testPg = {
+            type: 'inner',
+            layout: candLayout,
+            sectionTitle: hdr.sectionTitle,
+            kicker: hdr.kicker,
+            tocTitle: hdr.tocTitle,
+            articles: candArts,
+            includeColophon: false
+          };
+          let m = measureSinglePageDom(testPg, bIdx + 2, innerBins.length + 2, []);
+          let nudged = null;
+
+          if (!m.fits && m.overflowPx <= 95) {
+            const cropPhotos = candArts.flatMap(x => x.photos || []).filter(canCropPhoto);
+            if (cropPhotos.length > 0) {
+              const saved = cropPhotos.map(p => ({ h: p.heightMm || 48, c: p.cutout || 'rounded' }));
+              for (const step of [6, 12, 18]) {
+                cropPhotos.forEach((p, idx) => {
+                  p.heightMm = Math.max(28, saved[idx].h - step);
+                  if (step >= 12 && ['wide', 'square', 'circle'].includes(p.cutout)) p.cutout = 'rounded';
+                });
+                m = measureSinglePageDom(testPg, bIdx + 2, innerBins.length + 2, []);
+                if (m.fits && m.usedPct <= 95) {
+                  nudged = cropPhotos.map(p => ({ p, h: p.heightMm, c: p.cutout }));
+                  break;
+                }
+              }
+              cropPhotos.forEach((p, idx) => { p.heightMm = saved[idx].h; p.cutout = saved[idx].c; });
+            }
+          }
+
+          if (m.fits && m.usedPct <= 95) {
+            if (candLayout === 'page_sidebar' && totalStripPhotos === 1 && m.imbalance > 48 && artStripPhotos === 0) {
+              continue;
+            }
+            const photoPairBonus = (candLayout === 'page_sidebar' && existingStripPhotos >= 1 && artStripPhotos >= 1) ? 28 : 0;
+            const binScore = m.usedPct + photoPairBonus - m.imbalance * 0.9;
+            if (binScore > bestBinScore) {
+              bestBinScore = binScore;
+              bestBinIdx = bIdx;
+              bestNudgedHeights = nudged;
+            }
+          }
+        }
+      }
+
+      if (bestBinIdx >= 0) {
+        if (bestNudgedHeights) bestNudgedHeights.forEach(({ p, h, c }) => { p.heightMm = h; p.cutout = c; });
+        innerBins[bestBinIdx].articles.push(art);
+        innerBins[bestBinIdx].layout = calcInnerPageLayout(innerBins[bestBinIdx].articles);
+      } else {
+        innerBins.push({ articles: [art], layout: artSoloLayout });
+      }
+    }
+
+    const stamp = Date.now().toString(36);
+    innerBins.forEach((bin, bIdx) => {
+      const gid = `ulk_${stamp}_${bIdx}`;
+      bin.articles.forEach(a => { a.autoPageGroup = gid; });
+    });
+    return innerBins;
+  }
+
+  function mergeLockedPagesIntoOrder(unlockedOrder, lockedFrontArts, lockedInnerGroups) {
+    // Splits unlockedOrder in eventuele voorpagina-artikelen + onvergrendelde binnenpagina-groepen
+    const frontPart = [];
+    const unlockedInnerBins = [];
+    const binByGid = new Map();
+
+    if (lockedFrontArts.length > 0) {
+      frontPart.push(...lockedFrontArts);
+      for (const a of unlockedOrder) {
+        const key = a.autoPageGroup || `solo_${a.id}`;
+        if (!binByGid.has(key)) {
+          const b = { articles: [] };
+          binByGid.set(key, b);
+          unlockedInnerBins.push(b);
+        }
+        binByGid.get(key).articles.push(a);
+      }
+    } else {
+      // Eerste artikel(en) zonder autoPageGroup horen op Pagina 1
+      for (const a of unlockedOrder) {
+        if (!a.autoPageGroup && (a.placement === 'front_main' || a.placement === 'front_bottom' || frontPart.length === 0)) {
+          frontPart.push(a);
+        } else {
+          const key = a.autoPageGroup || `solo_${a.id}`;
+          if (!binByGid.has(key)) {
+            const b = { articles: [] };
+            binByGid.set(key, b);
+            unlockedInnerBins.push(b);
+          }
+          binByGid.get(key).articles.push(a);
+        }
+      }
+    }
+
+    // Voeg vergrendelde binnenpagina's weer exact op hun vergrendelde paginaplek in (1-based inner index)
+    const combinedInner = [...unlockedInnerBins];
+    const sortedLocks = [...lockedInnerGroups].sort((a, b) => a.order - b.order);
+    for (const lg of sortedLocks) {
+      const targetIdx = Math.max(0, Math.min(combinedInner.length, (lg.order || 1) - 1));
+      combinedInner.splice(targetIdx, 0, { articles: lg.articles });
+    }
+
+    return [...frontPart, ...combinedInner.flatMap(b => b.articles)];
+  }
+
   async function optimizeLayoutToFitPages() {
     const all = state.articles || [];
     if (!all.length) {
@@ -2939,10 +3321,46 @@
     }
     if (aiBusy) return;
 
+    // Verzamel eventuele vergrendelde pagina's (🔒) zodat Slim indelen die 100% met rust laat!
+    const currentPages = buildPagesModel({ ignoreBudget: true });
+    const lockedFrontIds = new Set();
+    const lockedFrontArts = [];
+    if (state.frontPageLocked && currentPages[0]) {
+      [...(currentPages[0].main || []), ...(currentPages[0].bottom ? [currentPages[0].bottom] : [])].forEach(a => {
+        const ref = all.find(x => x.id === a.id);
+        if (ref) {
+          lockedFrontIds.add(ref.id);
+          lockedFrontArts.push(JSON.parse(JSON.stringify(ref)));
+        }
+      });
+    }
+
+    const lockedInnerIds = new Set();
+    const lockedInnerGroups = [];
+    currentPages.forEach((pg, pIdx) => {
+      if (pIdx === 0 || !pg.isLocked) return;
+      const arts = (pg.articles || []).map(a => all.find(x => x.id === a.id)).filter(Boolean);
+      if (!arts.length) return;
+      arts.forEach(a => lockedInnerIds.add(a.id));
+      lockedInnerGroups.push({
+        lockId: pg.lockedPageId || arts[0].lockedPageId,
+        order: pIdx,
+        articles: JSON.parse(JSON.stringify(arts))
+      });
+    });
+
+    const unlockedArts = all.filter(a => !lockedFrontIds.has(a.id) && !lockedInnerIds.has(a.id));
+    const lockedPageCount = (state.frontPageLocked ? 1 : 0) + lockedInnerGroups.length;
+
+    if (unlockedArts.length === 0) {
+      showToast('Alle pagina\'s staan op slot 🔒 — open eerst een slotje om slim in te delen.');
+      return;
+    }
+
     const btn = $('btnAutoLayout');
     const prevBtnHtml = btn ? btn.innerHTML : '✨ Slim indelen';
-    const prevSnapshot = JSON.stringify({ articles: state.articles });
-    const hadNewPages = all.some(a => a.newPage);
+    const prevSnapshot = JSON.stringify({ articles: state.articles, frontPageLocked: !!state.frontPageLocked });
+    const hadNewPages = unlockedArts.some(a => a.newPage);
 
     aiBusy = true;
     if (btn) {
@@ -2951,82 +3369,115 @@
     }
 
     try {
-      const currentPages = buildPagesModel({ ignoreBudget: true });
       const currentEval = scoreMeasuredPages(currentPages);
-
-      const candOrder = buildPackedCandidate(JSON.parse(JSON.stringify(all)), 'order');
-      const candGrouped = buildPackedCandidate(JSON.parse(JSON.stringify(all)), 'grouped');
-      let bestCand = (candGrouped.score > candOrder.score + 18) ? candGrouped : candOrder;
-
-      // Als Google Gemini AI actief is: vraag Gemini als bladenmaker om een doordacht indelingsplan + fotosuggesties!
       let aiTipsByArtId = {};
       let aiRationale = '';
       let aiPlanSuggestions = [];
       let usedAiPlan = false;
-      if (aiGeminiKey) {
-        try {
-          const { plan } = await callGeminiSmartLayoutPlan(all, currentPages.length);
-          if (Array.isArray(plan.suggestions)) aiPlanSuggestions = plan.suggestions;
-          const candAi = buildCandidateFromAiPlan(JSON.parse(JSON.stringify(all)), plan);
-          if (candAi) {
-            aiTipsByArtId = candAi.pageTipsByArtId || {};
-            aiRationale = candAi.rationale || '';
-            // Gebruik het AI-plan als het zonder overloop even goed of beter scoort (of binnen 25 punten met logische groepering)
-            if (candAi.overflowCount === 0 && candAi.total <= bestCand.total && candAi.score >= bestCand.score - 25) {
-              bestCand = candAi;
-              usedAiPlan = true;
+
+      if (lockedPageCount > 0) {
+        // Slim indelen met respect voor vergrendelde pagina's!
+        let packedUnlockedOrder = [];
+        if (state.frontPageLocked) {
+          const binsOrder = packInnerBinsFromClones(JSON.parse(JSON.stringify(unlockedArts)), 'order');
+          const binsGrouped = packInnerBinsFromClones(JSON.parse(JSON.stringify(unlockedArts)), 'grouped');
+          const chosenBins = (binsGrouped.length < binsOrder.length) ? binsGrouped : binsOrder;
+          packedUnlockedOrder = chosenBins.flatMap(b => b.articles);
+        } else {
+          const candOrder = buildPackedCandidate(JSON.parse(JSON.stringify(unlockedArts)), 'order');
+          const candGrouped = buildPackedCandidate(JSON.parse(JSON.stringify(unlockedArts)), 'grouped');
+          let bestCand = (candGrouped.score > candOrder.score + 18) ? candGrouped : candOrder;
+          if (aiGeminiKey) {
+            try {
+              const { plan } = await callGeminiSmartLayoutPlan(unlockedArts, Math.max(1, currentPages.length - lockedPageCount));
+              if (Array.isArray(plan.suggestions)) aiPlanSuggestions = plan.suggestions;
+              const candAi = buildCandidateFromAiPlan(JSON.parse(JSON.stringify(unlockedArts)), plan);
+              if (candAi && candAi.overflowCount === 0 && candAi.total <= bestCand.total && candAi.score >= bestCand.score - 25) {
+                aiTipsByArtId = candAi.pageTipsByArtId || {};
+                aiRationale = candAi.rationale || '';
+                bestCand = candAi;
+                usedAiPlan = true;
+              }
+            } catch (err) {
+              console.warn('Gemini Slim Indelen fallback naar lokaal algoritme:', err);
             }
           }
-        } catch (err) {
-          console.warn('Gemini Slim Indelen fallback naar lokaal algoritme:', err);
+          packedUnlockedOrder = bestCand.newOrder;
+        }
+        state.articles = mergeLockedPagesIntoOrder(packedUnlockedOrder, lockedFrontArts, lockedInnerGroups);
+      } else {
+        const candOrder = buildPackedCandidate(JSON.parse(JSON.stringify(all)), 'order');
+        const candGrouped = buildPackedCandidate(JSON.parse(JSON.stringify(all)), 'grouped');
+        let bestCand = (candGrouped.score > candOrder.score + 18) ? candGrouped : candOrder;
+
+        // Als Google Gemini AI actief is: vraag Gemini als bladenmaker om een doordacht indelingsplan + fotosuggesties!
+        if (aiGeminiKey) {
+          try {
+            const { plan } = await callGeminiSmartLayoutPlan(all, currentPages.length);
+            if (Array.isArray(plan.suggestions)) aiPlanSuggestions = plan.suggestions;
+            const candAi = buildCandidateFromAiPlan(JSON.parse(JSON.stringify(all)), plan);
+            if (candAi) {
+              aiTipsByArtId = candAi.pageTipsByArtId || {};
+              aiRationale = candAi.rationale || '';
+              if (candAi.overflowCount === 0 && candAi.total <= bestCand.total && candAi.score >= bestCand.score - 25) {
+                bestCand = candAi;
+                usedAiPlan = true;
+              }
+            }
+          } catch (err) {
+            console.warn('Gemini Slim Indelen fallback naar lokaal algoritme:', err);
+          }
+        }
+
+        const currentIsClean = currentEval.overflowCount === 0;
+        const candIsBetter = (bestCand.overflowCount < currentEval.overflowCount)
+          || (bestCand.overflowCount === 0 && bestCand.total < currentEval.total)
+          || (bestCand.overflowCount === 0 && bestCand.total === currentEval.total && bestCand.score > currentEval.score + 18)
+          || usedAiPlan;
+
+        if (candIsBetter || !currentIsClean) {
+          state.articles = bestCand.newOrder;
+        } else {
+          const stamp = Date.now().toString(36);
+          currentPages.slice(1).forEach((pg, idx) => {
+            const gid = `keep_${stamp}_${idx}`;
+            (pg.articles || []).forEach(a => {
+              a.newPage = false;
+              a.autoPageGroup = gid;
+            });
+          });
+          state.articles.forEach(a => { a.newPage = false; });
         }
       }
 
-      const currentIsClean = currentEval.overflowCount === 0;
-      const candIsBetter = (bestCand.overflowCount < currentEval.overflowCount)
-        || (bestCand.overflowCount === 0 && bestCand.total < currentEval.total)
-        || (bestCand.overflowCount === 0 && bestCand.total === currentEval.total && bestCand.score > currentEval.score + 18)
-        || usedAiPlan;
-
-      if (candIsBetter || !currentIsClean) {
-        state.articles = bestCand.newOrder;
-      } else {
-        const stamp = Date.now().toString(36);
-        currentPages.slice(1).forEach((pg, idx) => {
-          const gid = `keep_${stamp}_${idx}`;
-          (pg.articles || []).forEach(a => {
-            a.newPage = false;
-            a.autoPageGroup = gid;
-          });
-        });
-        state.articles.forEach(a => { a.newPage = false; });
-      }
-
-      // 1. Garandeer nul overloop op het echte live voorbeeld (incl. eventueel foto's compacter bijsnijden)
+      // 1. Garandeer nul overloop op onvergrendelde pagina's (incl. foto's compacter bijsnijden)
       const remainingOverflows = enforceZeroOverflowOnLivePreview();
-      // 2. Snijd/vergroot foto's op halflege pagina's & zijbalken voorzichtig bij voor een rijke bladspiegel (~88–94%)
+      // 2. Snijd/vergroot foto's op onvergrendelde halflege pagina's & zijbalken voorzichtig bij (~88–94%)
       const croppedSteps = (remainingOverflows === 0) ? autoCropPhotosToFillPages() : 0;
       // 3. Definitieve live herrender & nul-overloop garantie
       const finalOverflows = enforceZeroOverflowOnLivePreview();
 
       const afterPages = buildPagesModel().length;
 
-      // 4. Bereken klikbare grijze foto-voorstelvakken (+) op pagina's waar nog mooie lege ruimte is!
+      // 4. Bereken klikbare grijze foto-voorstelvakken (+) op onvergrendelde pagina's waar nog mooie lege ruimte is!
       suggestedPhotoSlots = (finalOverflows === 0) ? computeSuggestedPhotoSlots(aiTipsByArtId) : [];
 
       compactPageUndoSnap = prevSnapshot;
       if ($('btnAiCompactUndo')) $('btnAiCompactUndo').style.display = 'inline-flex';
 
-      saveState();
+      saveState({ immediate: true });
       renderPreview();
       renderSelectedArticleForm();
 
       // 5. Bouw het begeleide AI-voorstelvenster (tekst iets korter, iets langer of foto toevoegen) en open het direct!
       layoutSuggestions = buildLayoutSuggestions(aiPlanSuggestions);
+      const lockInfo = lockedPageCount > 0
+        ? ` (${lockedPageCount} vergrendelde pagina${lockedPageCount === 1 ? '' : '\'s'} 🔒 met rust gelaten)`
+        : '';
       const modeBadge = aiGeminiKey ? 'met Gemini AI' : 'lokaal — stel evt. gratis Gemini AI in bij 4. Word & AI';
       layoutSuggestionsIntroHtml = aiRationale
-        ? `<strong>${afterPages} A4-pagina's (0 overloop):</strong> ${escHtml(aiRationale)}`
-        : `<strong>Indeling klaar over ${afterPages} A4-pagina's${finalOverflows === 0 ? ' (0 overloop)' : ''}.</strong> Wil je één of meer van deze voorstellen uitvoeren? <span style="opacity:0.85;">(${modeBadge})</span>`;
+        ? `<strong>${afterPages} A4-pagina's (0 overloop)${lockInfo}:</strong> ${escHtml(aiRationale)}`
+        : `<strong>Indeling klaar over ${afterPages} A4-pagina's${finalOverflows === 0 ? ' (0 overloop)' : ''}${lockInfo}.</strong> Wil je één of meer van deze voorstellen uitvoeren? <span style="opacity:0.85;">(${modeBadge})</span>`;
       openAiSuggestionsWindow();
 
       const slotNote = suggestedPhotoSlots.length
@@ -3034,13 +3485,13 @@
         : '!';
 
       if (finalOverflows > 0) {
-        showToast(`Zo strak mogelijk ingedeeld op ${afterPages} pagina's — één los artikel is langer dan 1 volledige A4 (gebruik "Kort iets in").`);
+        showToast(`Zo strak mogelijk ingedeeld op ${afterPages} pagina's${lockInfo} — één pagina loopt nog over (rood kader).`);
       } else if (usedAiPlan && aiRationale) {
-        showToast(`AI Slim ingedeeld (${afterPages} pagina's): ${aiRationale}${slotNote}`);
+        showToast(`AI Slim ingedeeld (${afterPages} pagina's)${lockInfo}: ${aiRationale}${slotNote}`);
       } else if (afterPages < currentEval.total) {
-        showToast(`Slim ingedeeld: van ${currentEval.total} naar ${afterPages} strakke A4-pagina's${slotNote}`);
-      } else if (croppedSteps > 0 || hadNewPages || suggestedPhotoSlots.length > 0) {
-        showToast(`Slim ingedeeld over ${afterPages} A4-pagina's (0 overloop)${slotNote}`);
+        showToast(`Slim ingedeeld: van ${currentEval.total} naar ${afterPages} strakke A4-pagina's${lockInfo}${slotNote}`);
+      } else if (croppedSteps > 0 || hadNewPages || suggestedPhotoSlots.length > 0 || lockedPageCount > 0) {
+        showToast(`Slim ingedeeld over ${afterPages} A4-pagina's (0 overloop)${lockInfo}${slotNote}`);
       } else {
         showToast(`Je indeling staat al optimaal (${afterPages} strakke A4-pagina's zonder overloop)!`);
       }
@@ -3129,6 +3580,7 @@
     for (let i = 1; i < pages.length - 1; i++) {
       const pgA = pages[i];
       const pgB = pages[i + 1];
+      if (pgA.isLocked || pgB.isLocked) continue; // Sla vergrendelde pagina's over!
       const combined = [...(pgA.articles || []), ...(pgB.articles || [])];
       if (!combined.length) continue;
       const stripPhotos = combined.flatMap(a => a.photos || []).filter(p => !isInlinePhoto(p)).length;
@@ -3151,8 +3603,8 @@
       }
     }
 
-    // Speciaal geval: maar 2 pagina's (P1 + P2) en P1 heeft nog geen onderbalk
-    if (!bestPair && pages.length === 2 && !pages[0].bottom && (pages[1].articles || []).length === 1) {
+    // Speciaal geval: maar 2 pagina's (P1 + P2) en P1 heeft nog geen onderbalk (beide onvergrendeld)
+    if (!bestPair && pages.length === 2 && !pages[0].isLocked && !pages[1].isLocked && !pages[0].bottom && (pages[1].articles || []).length === 1) {
       const a2 = pages[1].articles[0];
       if ((a2.photos?.length || 0) <= 1 && !(a2.sideBox && a2.sideBox.enabled)) {
         const testFront = { type: 'frontpage', main: pages[0].main, bottom: a2, includeColophon: true };
@@ -3355,7 +3807,8 @@
     layoutWarnings.extraPhotoPages = [];
 
     const pages = buildPagesModel();
-    elPreviewStage.innerHTML = pages.map((pg, idx) => renderSinglePageHtml(pg, idx + 1, pages.length, pages)).join('');
+    elPreviewStage.innerHTML = pages.map((pg, idx) => renderSinglePageHtml(pg, idx + 1, pages.length, pages)).join('')
+      + '<div class="sgz-new-page-dropzone" data-drop-new-page="1">+ Laat hier los om artikel op een nieuwe A4-pagina te zetten</div>';
     applyZoom();
 
     renderArticleList();
@@ -3418,13 +3871,17 @@
         };
       }
 
-      if (overflow || usedPct > 100) {
-        return `<span class="fill-badge fill-over" title="Inhoud past net niet op A4 — klik op 'Kort iets in' of maak een foto iets lager">P${i + 1}: loopt over!</span>`;
+      const isOverNow = overflow || usedPct > 100;
+      el.classList.toggle('is-overflowing', isOverNow);
+      const lockSuffix = el.dataset.locked === '1' ? ' 🔒' : '';
+
+      if (isOverNow) {
+        return `<span class="fill-badge fill-over" title="Inhoud past net niet op A4 — klik op 'Kort iets in' of sleep een artikel weg">P${i + 1}: loopt over!${lockSuffix}</span>`;
       }
       if (usedPct < 75) {
-        return `<span class="fill-badge fill-low" title="Nog ruimte vrij op deze pagina — klik op 'Vul aan tot pagina vol is' of voeg een foto toe">P${i + 1}: ${usedPct}% gevuld</span>`;
+        return `<span class="fill-badge fill-low" title="Nog ruimte vrij op deze pagina — klik op 'Vul aan tot pagina vol is', voeg een foto toe of sleep een artikel hierheen">P${i + 1}: ${usedPct}% gevuld${lockSuffix}</span>`;
       }
-      return `<span class="fill-badge fill-ok">P${i + 1}: ${usedPct}% ✓</span>`;
+      return `<span class="fill-badge fill-ok">P${i + 1}: ${usedPct}% ✓${lockSuffix}</span>`;
     }).join('');
 
     elPreviewStats.innerHTML = `<span>${pageEls.length} A4-pagina${pageEls.length === 1 ? '' : '\'s'}</span>${badges}`;
@@ -3830,8 +4287,9 @@ ${cssText}
       const isFp = !!(art.frontpageWorthy || art.placement === 'front_main');
       const autoLabel = info ? info.roleLabel : (PLACEMENT_LABELS[art.placement || 'auto'] || 'Automatisch');
       const warnMsg = layoutWarnings.artMessages.get(art.id);
+      const isArtLocked = !!(art.lockedPageId || (state.frontPageLocked && art.lockedFrontRole));
       return `
-      <div class="art-list-item ${art.id === selectedArticleId ? 'selected' : ''}" data-art-id="${art.id}">
+      <div class="art-list-item ${art.id === selectedArticleId ? 'selected' : ''}" data-art-id="${art.id}" draggable="true" title="Klik om te bewerken — of sleep naar een pagina in het voorbeeld">
         <div class="art-list-meta">
           <div class="art-list-title" style="display:flex; align-items:center; gap:5px;">
             <span style="overflow:hidden; text-overflow:ellipsis;">${idx + 1}. ${escHtml(art.title || 'Nieuw artikel')}</span>
@@ -3839,7 +4297,7 @@ ${cssText}
           </div>
           <div class="art-list-sub">
             ${art.category ? categoryPillHtml(art.category) : ''}
-            <span class="auto-layout-pill">${escHtml(autoLabel)}</span>
+            <span class="auto-layout-pill">${escHtml(autoLabel)}${isArtLocked ? ' 🔒' : ''}</span>
             ${art.photos?.length ? `<span>• ${art.photos.length} foto${art.photos.length === 1 ? '' : '\'s'}</span>` : ''}
             ${art.author ? `<span>• ${escHtml(art.author)}</span>` : ''}
           </div>
@@ -5152,7 +5610,7 @@ ${cssText}
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const tpl = await r.json();
       const keepClub = state.club || JSON.parse(JSON.stringify(DEFAULT_CLUBINFO));
-      state = Object.assign(createDefaultState(), tpl, { club: keepClub });
+      state = Object.assign(createDefaultState(), tpl, { club: keepClub, frontPageLocked: false });
       selectedArticleId = state.articles[0]?.id || null;
       aiUndoMap = {};
       suggestedPhotoSlots = [];
@@ -5192,6 +5650,7 @@ ${cssText}
     state.issueLabel = `${monthsNl[now.getMonth()]} ${now.getFullYear()}`;
     state.editorial = { enabled: true, title: 'Van de redactie', body: '' };
     state.articles = [];
+    state.frontPageLocked = false;
     selectedArticleId = null;
     aiUndoMap = {};
     suggestedPhotoSlots = [];
@@ -5340,7 +5799,7 @@ ${cssText}
       await openLocalEditionFile(e.target.files[0]);
       e.target.value = '';
     });
-    $('btnClearAll').addEventListener('click', clearAllEdition);
+    if ($('btnClearAll')) $('btnClearAll').addEventListener('click', clearAllEdition);
     $('btnPrintPdf').addEventListener('click', () => window.print());
 
     // Editie velden
@@ -5405,8 +5864,14 @@ ${cssText}
       }
     });
 
-    // Klikken op een foto-voorstelvak (+) of artikel in het live voorbeeld
+    // Klikken op slotje (🔒/🔓), foto-voorstelvak (+), foto of artikel in het live voorbeeld
     elPreviewStage.addEventListener('click', (e) => {
+      const lockBtn = e.target.closest('[data-toggle-lock-page]');
+      if (lockBtn) {
+        e.stopPropagation();
+        togglePageLock(+lockBtn.dataset.toggleLockPage);
+        return;
+      }
       const dismissBtn = e.target.closest('[data-slot-dismiss]');
       if (dismissBtn) {
         e.stopPropagation();
@@ -5445,6 +5910,87 @@ ${cssText}
         renderArticleList();
         renderSelectedArticleForm();
         scrollPreviewToArticle(id, true);
+      }
+    });
+
+    // Artikelen verslepen tussen pagina's (zowel vanuit het live voorbeeld als vanuit de artikellijst links!)
+    let draggingArtId = null;
+    const clearDragVisuals = () => {
+      draggingArtId = null;
+      document.body.classList.remove('is-dragging-art');
+      document.querySelectorAll('.is-dragging, .is-drop-target, .is-drop-blocked').forEach(el => {
+        el.classList.remove('is-dragging', 'is-drop-target', 'is-drop-blocked');
+      });
+    };
+
+    const startArtDrag = (e, artId, sourceEl) => {
+      if (!artId) return;
+      draggingArtId = artId;
+      document.body.classList.add('is-dragging-art');
+      if (sourceEl) sourceEl.classList.add('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', artId); } catch (_) {}
+      }
+    };
+
+    elPreviewStage.addEventListener('dragstart', (e) => {
+      const artEl = e.target.closest('[data-preview-art-id]');
+      if (!artEl) return;
+      startArtDrag(e, artEl.dataset.previewArtId, artEl);
+    });
+    $('articleList').addEventListener('dragstart', (e) => {
+      const row = e.target.closest('[data-art-id]');
+      if (!row) return;
+      startArtDrag(e, row.dataset.artId, row);
+    });
+    document.addEventListener('dragend', clearDragVisuals);
+
+    elPreviewStage.addEventListener('dragover', (e) => {
+      const activeId = draggingArtId || e.dataTransfer?.getData('text/plain');
+      if (!activeId) return;
+      const newZone = e.target.closest('[data-drop-new-page]');
+      const pageEl = e.target.closest('.sgz-page');
+      elPreviewStage.querySelectorAll('.is-drop-target, .is-drop-blocked').forEach(el => {
+        if (el !== pageEl && el !== newZone) el.classList.remove('is-drop-target', 'is-drop-blocked');
+      });
+      if (newZone) {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        newZone.classList.add('is-drop-target');
+        return;
+      }
+      if (pageEl) {
+        e.preventDefault();
+        if (pageEl.dataset.locked === '1') {
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+          pageEl.classList.add('is-drop-blocked');
+        } else {
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          pageEl.classList.add('is-drop-target');
+        }
+      }
+    });
+
+    elPreviewStage.addEventListener('dragleave', (e) => {
+      const pageEl = e.target.closest('.sgz-page, [data-drop-new-page]');
+      if (pageEl && !pageEl.contains(e.relatedTarget)) {
+        pageEl.classList.remove('is-drop-target', 'is-drop-blocked');
+      }
+    });
+
+    elPreviewStage.addEventListener('drop', (e) => {
+      const artId = draggingArtId || e.dataTransfer?.getData('text/plain');
+      if (!artId) return;
+      e.preventDefault();
+      const newZone = e.target.closest('[data-drop-new-page]');
+      const pageEl = e.target.closest('.sgz-page');
+      clearDragVisuals();
+      if (newZone) {
+        moveArticleToPage(artId, 'new');
+      } else if (pageEl) {
+        const idx = +pageEl.dataset.pageIdx;
+        if (!Number.isNaN(idx)) moveArticleToPage(artId, idx);
       }
     });
 

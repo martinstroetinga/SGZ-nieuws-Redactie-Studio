@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,600;0,8..60,700;1,8..60,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="sgz-studio.css?v=20261209c" />
+  <link rel="stylesheet" href="sgz-studio.css?v=20261215a" />
 </head>
 <body>
   <div class="app-shell">
@@ -26,6 +26,10 @@
         <button id="btnEmptyTemplate" class="btn btn-glass" type="button" title="Wis alle artikelen en begin met een volledig lege nieuwsbrief">Begin met leeg template</button>
         <span class="app-actions-sep" aria-hidden="true"></span>
         <button id="btnPrintPdf" class="btn btn-glass" type="button">Exporteer als PDF</button>
+        <label class="btn btn-glass" title="Open een eerder lokaal opgeslagen nieuwsbriefbestand (.json)">
+          Importeer nieuwsbrief
+          <input id="inputOpenLocal" type="file" accept=".json" hidden />
+        </label>
         <button id="btnSaveLocal" class="btn btn-brass" type="button" title="Kies een map en bestandsnaam om de hele nieuwsbrief (incl. foto's) op je PC op te slaan">Sla lokaal op</button>
       </div>
     </header>
@@ -49,18 +53,13 @@
             </div>
           </div>
 
-          <!-- Snelle beheerknoppen (zichtbaar in Eenvoudig én Expert) -->
+          <!-- Snelle beheerknoppen -->
           <div class="quick-bar">
             <label class="qbtn qbtn-word" title="Importeer 1 of meerdere ingevulde Word-artikelen (.docx) direct in deze nieuwsbrief">
               📥 Word importeren
               <input id="inputImportDocx" type="file" accept=".docx" multiple hidden />
             </label>
             <button id="btnLoadTemplate" class="qbtn" type="button" title="Laad de volledige voorbeeld-nieuwsbrief (Editie 1 / 2026) als sjabloon">📄 Voorbeeld</button>
-            <label class="qbtn" title="Open een eerder lokaal opgeslagen nieuwsbriefbestand (.json)">
-              📂 Open lokaal
-              <input id="inputOpenLocal" type="file" accept=".json" hidden />
-            </label>
-            <button id="btnClearAll" class="qbtn qbtn-danger" type="button" title="Wis alle artikelen en begin met een volledig lege nieuwsbrief">🗑 Alles wissen</button>
           </div>
 
           <div class="word-tpl-strip">
@@ -493,6 +492,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="sgz-studio.js?v=20261209e"></script>
+  <script src="sgz-studio.js?v=20261215a"></script>
 </body>
 </html>

@@ -17,10 +17,13 @@ De vormgeving sluit 1-op-1 aan op de definitieve website **www.stoomgroepzuid.nl
   - Kies per foto de plaatsing (*Automatisch*, *Boven tekst*, *Rechts/Links naast tekst*, *Onder tekst*, *Fotostrook*) en vorm (*Afgerond*, *Breedbeeld 16:9*, *Vierkant*, *Rond*, *Boog*, *Schuin kader*, *Fotokaart*, *Volledig voor flyers/QR*), met automatisch bewerkbaar bijschrift (offline én via Gemini Vision AI).
 - **✨ Automatisch aanvullen / herschrijven:**
   - Herschrijf tekst vlotter, kort iets in bij overloop of vul automatisch aan tot de pagina mooi gevuld is — altijd met **↶ Ongedaan maken** (werkt offline én optioneel met een gratis Google Gemini API-sleutel).
-- **Voorbeeld laden, Alles wissen & Lokaal opslaan:**
+- **Artikelen slepen tussen pagina's & pagina's op slot zetten (`🔓 / 🔒`):**
+  - Sleep elk artikel (vanuit het live A4-voorbeeld óf vanuit de lijst links) naar een andere pagina (of naar de dropzone onderaan voor een nieuwe pagina). Past een artikel net niet op die pagina? Dan verschijnt er direct een **rood waarschuwingskader** om de pagina zodat je weet dat je de tekst of foto even kunt aanpassen.
+  - Tevreden over een pagina? Klik rechtsboven op die pagina op **`🔓 Slot`** (`🔒 Op slot`): **`✨ Slim indelen`** en **`✂️ AI: -1 pagina`** laten vergrendelde pagina's voortaan volledig met rust!
+- **Voorbeeld laden, Begin met leeg template, Opslaan & Importeren:**
   - **`📄 Voorbeeld`** laadt de complete voorbeeldeditie (*Editie 1 / 2026*) incl. foto's.
-  - **`🗑 Alles wissen`** toont eerst een duidelijke waarschuwing en maakt daarna de nieuwsbrief helemaal leeg (clubinfo & bestuur blijven bewaard).
-  - **`Sla lokaal op`** (gele hoofdknop) en **`📂 Open lokaal`** bewaren en heropenen de hele conceptnieuwsbrief inclusief alle foto's als `.json`-bestand op je eigen computer.
+  - **`Begin met leeg template`** (in de bovenbalk) toont eerst een duidelijke waarschuwing en maakt daarna de nieuwsbrief helemaal leeg (clubinfo & bestuur blijven bewaard; met **`↶ Ongedaan maken`** haal je het desgewenst terug).
+  - **`Sla lokaal op`** (gele hoofdknop) en **`Importeer nieuwsbrief`** (direct ernaast in de bovenbalk) bewaren en heropenen de hele conceptnieuwsbrief inclusief alle foto's als `.json`-bestand op je eigen computer.
 - **Verstelbare schermverdeling:**
   - Sleep de verticale scheidingsbalk tussen het schrijfgedeelte en het live A4-voorbeeld naar links of rechts om zelf de gewenste breedte in te stellen (je voorkeur wordt onthouden).
 

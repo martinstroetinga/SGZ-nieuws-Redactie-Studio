@@ -106,8 +106,12 @@ html, body {
 .app-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
+}
+.app-header .btn {
+  padding: 7px 12px;
+  font-size: 0.78rem;
 }
 .app-actions-sep {
   width: 1px;
@@ -2211,9 +2215,173 @@ body.is-resizing {
   flex-wrap: wrap;
 }
 
+/* Pagina-acties (slotje 🔒/🔓 & rood overloop-label) — alleen op scherm, NOOIT in PDF! */
+.sgz-page-controls {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sgz-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(36, 64, 94, 0.22);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--slate-deep);
+  font-family: var(--font-sans);
+  font-size: 7.2pt;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 29, 44, 0.12);
+  opacity: 0.72;
+  transition: all 0.14s ease;
+}
+.sgz-page:hover .sgz-lock-btn,
+.sgz-lock-btn.is-locked {
+  opacity: 1;
+}
+.sgz-lock-btn:hover {
+  background: #FFFFFF;
+  border-color: var(--slate-deep);
+  transform: translateY(-1px);
+}
+.sgz-lock-btn.is-locked {
+  background: var(--slate-deep);
+  color: #FFFFFF;
+  border-color: var(--brass);
+  box-shadow: 0 2px 8px rgba(36, 64, 94, 0.28);
+}
+.sgz-lock-btn.is-locked:hover {
+  background: #1B334D;
+}
+
+.sgz-page.is-locked {
+  box-shadow: 0 0 0 2.5px var(--slate-deep), 0 0 0 4.5px rgba(229, 169, 16, 0.45), var(--shadow-page);
+}
+
+/* Rood waarschuwingskader zodra een pagina overloopt (alleen op scherm, NOOIT in PDF!) */
+.sgz-page-over-pill {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 7.2pt;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
+}
+.sgz-page.is-overflowing {
+  box-shadow: 0 0 0 3.5px #DC2626, 0 12px 32px rgba(220, 38, 38, 0.24) !important;
+}
+.sgz-page.is-overflowing .sgz-page-over-pill {
+  display: inline-flex;
+}
+
+/* Artikelen verslepen tussen pagina's (alleen op scherm, NOOIT in PDF!) */
+.preview-stage [data-preview-art-id][draggable="true"] {
+  position: relative;
+  cursor: grab;
+}
+.preview-stage [data-preview-art-id][draggable="true"]:hover {
+  outline: 1.5px dashed rgba(36, 64, 94, 0.28);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.preview-stage [data-preview-art-id].is-dragging {
+  opacity: 0.42;
+  cursor: grabbing;
+}
+.art-list-item[draggable="true"] {
+  cursor: grab;
+}
+.art-list-item.is-dragging {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+.sgz-page.is-drop-target {
+  box-shadow: 0 0 0 4px var(--brass), 0 12px 32px rgba(229, 169, 16, 0.32) !important;
+}
+.sgz-page.is-drop-target::after {
+  content: '📥 Laat los om artikel op deze pagina te plaatsen';
+  position: absolute;
+  bottom: 14mm;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--slate-deep);
+  color: #FFFFFF;
+  border: 2px solid var(--brass);
+  font-family: var(--font-sans);
+  font-size: 8.5pt;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(15, 29, 44, 0.28);
+}
+.sgz-page.is-drop-blocked {
+  box-shadow: 0 0 0 3.5px #94A3B8 !important;
+}
+.sgz-page.is-drop-blocked::after {
+  content: '🔒 Deze pagina staat op slot';
+  position: absolute;
+  bottom: 14mm;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #475569;
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 8.5pt;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sgz-new-page-dropzone {
+  display: none;
+  width: 210mm;
+  min-height: 30mm;
+  border: 2.5px dashed #94A3B8;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--slate-deep);
+  font-family: var(--font-sans);
+  font-size: 10pt;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.14s ease;
+}
+body.is-dragging-art .sgz-new-page-dropzone {
+  display: flex;
+}
+.sgz-new-page-dropzone.is-drop-target {
+  border-color: var(--brass);
+  background: #FFFDF2;
+  color: var(--accent-ink);
+  box-shadow: 0 4px 16px rgba(229, 169, 16, 0.24);
+}
+
 /* Exact A4 Print / PDF */
 @media print {
-  .sgz-photo-slot, .sgz-ai-window, .sgz-caption-popover { display: none !important; }
+  .sgz-photo-slot, .sgz-ai-window, .sgz-caption-popover, .sgz-page-controls, .sgz-new-page-dropzone { display: none !important; }
+  .sgz-page.is-locked, .sgz-page.is-overflowing { box-shadow: none !important; }
+  .preview-stage [data-preview-art-id][draggable="true"]:hover { outline: none !important; }
   .preview-stage .sgz-photo-block[data-preview-photo-id]:hover { box-shadow: none !important; }
   .preview-stage .sgz-photo-block[data-preview-photo-id]:hover::after { display: none !important; }
   .preview-stage [data-preview-art-id].preview-art-highlight { animation: none !important; box-shadow: none !important; background: transparent !important; }
